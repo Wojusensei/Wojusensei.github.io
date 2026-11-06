@@ -5,7 +5,7 @@
 //   - 其余同源静态资源    ：缓存优先 + 后台刷新（stale-while-revalidate）
 //   - 跨域请求（访客计数等）：完全不干预
 // 缓存版本：改动策略或想强制刷新底图时递增 VERSION，activate 会自动清掉旧版本缓存
-const VERSION = 'v3';
+const VERSION = 'v5';
 const CACHE = `woju-${VERSION}`;
 
 // 构建最后一步由 scripts/inject-sw-manifest.mjs 注入精确的预缓存清单
@@ -54,8 +54,8 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       } catch {
-        const cached = await caches.match(req);
-        return cached || caches.match('/');
+        const cached = await caches.match(req, { ignoreVary: true });
+        return cached || caches.match('/', { ignoreVary: true });
       }
     })());
     return;
@@ -63,7 +63,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isHashed) {
     event.respondWith((async () => {
-      const cached = await caches.match(req);
+      const cached = await caches.match(req, { ignoreVary: true });
       if (cached) return cached;
       try {
         const res = await fetch(req);
@@ -80,7 +80,7 @@ self.addEventListener('fetch', (event) => {
 
   // 其余同源静态资源：stale-while-revalidate
   event.respondWith((async () => {
-    const cached = await caches.match(req);
+    const cached = await caches.match(req, { ignoreVary: true });
     const refresh = fetch(req).then((res) => {
       if (res && res.ok) {
         caches.open(CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
@@ -91,6 +91,6 @@ self.addEventListener('fetch', (event) => {
       event.waitUntil(refresh.catch(() => {}));
       return cached;
     }
-    return refresh || new Response('', { status: 504 });
+    return (await refresh) || new Response('', { status: 504 });
   })());
 });
