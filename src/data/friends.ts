@@ -6,12 +6,12 @@
 //       新增友链时：截一张对方站点首页图 → 压到 800px 宽的 jpg 放进 shots/ → 这里填路径
 export const friends = [
   {
-    name: '帕秋莉·阿希欧姆',
-    url: 'https://patchouli-cn.github.io',
+    name: '西行寺幽幽子',
+    url: 'https://saigyoujyuyuko.github.io/Patchouli-CN.github.io/',
     desc: '一个帕琪厨，车万人，欢迎各位！',
-    avatar: '/friends/patchouli-cn.jpg',
-    avatarSrc: 'https://github.com/patchouli-cn.png',
-    shot: '/friends/shots/patchouli-cn.webp',
+    avatar: '/friends/saigyoujyuyuko.png',
+    avatarSrc: 'https://github.com/SaigyoujYuyuko.png',
+    shot: '/friends/shots/saigyoujyuyuko.webp',
   },
   {
     name: 'shotamiao',
