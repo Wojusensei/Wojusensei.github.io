@@ -1,6 +1,7 @@
 // 「贡献」板块配置：贡献过的高星仓库（100+ star）
-// prRepo 用于在对应仓库里搜索该站长的 PR；plugins 为生态插件列表（star 数实时拉取）
-// fallbackPrs：搜索接口限流时的静态兜底（真实 PR，实时数据可用时会被覆盖）
+// 每个仓库的 PR 由 contributions.astro 调用 GitHub 搜索接口按仓库分别抓取；
+// fallbackPrs 为搜索接口限流时的静态兜底（真实 PR，实时数据可用时会被覆盖）
+// plugins 为生态插件列表（star 数实时拉取）
 export const contributions = {
   repos: [
     {
@@ -27,6 +28,19 @@ export const contributions = {
           url: 'https://github.com/python/cpython/pull/152970',
           merged: false,
           state: 'closed',
+        },
+      ],
+    },
+    {
+      repo: 'fastfetch-cli/fastfetch',
+      note: '高性能系统信息工具',
+      noteEn: 'A fast, feature-rich system information tool',
+      fallbackPrs: [
+        {
+          number: 2791,
+          title: 'Base64: fixes misaligned 32-bit load',
+          url: 'https://github.com/fastfetch-cli/fastfetch/pull/2791',
+          merged: true,
         },
       ],
     },

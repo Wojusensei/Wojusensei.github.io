@@ -6,7 +6,9 @@ import Icon from '../components/Icon.astro';
 import { contributions } from '../data/contributions';
 import { fetchGhStats, fetchUpstreamStars, fetchContribCalendar } from '../lib/github-data';
 
-const stats = await fetchGhStats();
+// 只有展示 PR 列表的仓库才去搜索接口取数据（带 plugins 的仓库不占搜索配额）
+const prRepos = contributions.repos.filter((r) => 'fallbackPrs' in r).map((r) => r.repo);
+const stats = await fetchGhStats(prRepos);
 const upstreamStars = await fetchUpstreamStars(contributions.repos.map((r) => r.repo));
 // GitHub 工作日志：当前年份贡献日历（构建时抓取，6 小时随定时构建刷新）
 const calYear = new Date().getFullYear();
@@ -77,13 +79,14 @@ const pieSlices = (() => {
   });
 })();
 
-// cpython PR：实时列表为空时回退到静态兜底（contributions.ts 的 fallbackPrs）
-const fallback = (
-  contributions.repos.find((r) => 'fallbackPrs' in r) as
-    | { fallbackPrs: { number: number; title: string; url: string; merged: boolean; state?: string }[] }
-    | undefined
-)?.fallbackPrs ?? [];
-const cpythonPrs = stats.cpythonPrs.length ? stats.cpythonPrs : fallback;
+// 各仓库的 PR 列表：实时抓取为空时回退到该仓库自己的静态兜底（contributions.ts 的 fallbackPrs）
+type Pr = { number: number; title: string; url: string; merged: boolean; state?: string };
+const prsByRepo: Record<string, readonly Pr[]> = {};
+for (const r of contributions.repos) {
+  if (!('fallbackPrs' in r)) continue;
+  const live = stats.repoPrs[r.repo] ?? [];
+  prsByRepo[r.repo] = live.length ? live : r.fallbackPrs;
+}
 
 const repos = contributions.repos.map((r) => ({
   ...r,
@@ -201,7 +204,7 @@ const repos = contributions.repos.map((r) => ({
     <div class="section-head" style="margin:52px 0 14px">
       <h2 class="section-title" style="font-size:1.2rem" data-i18n="contrib.reposTitle">贡献过的高星仓库</h2>
     </div>
-    <div class="grid cols-2">
+    <div class="grid cols-2 contrib-grid">
       {repos.map((r) => (
         <div class="g-card contrib-card">
           <div class="wc-head">
@@ -231,7 +234,7 @@ const repos = contributions.repos.map((r) => ({
             <div style="margin-top:10px">
               <h4 style="margin:0 0 6px;font-size:.9rem;color:var(--text-2)">PR</h4>
               <ul class="pr-list">
-                {cpythonPrs.map((pr) => (
+                {(prsByRepo[r.repo] ?? []).map((pr) => (
                   <li>
                     <span class={`pr-badge ${pr.merged ? 'merged' : pr.state === 'closed' ? 'closed' : 'open'}`}>
                       <span data-lang-zh>{pr.merged ? '已合并' : pr.state === 'closed' ? '未合并' : '待审'}</span>
@@ -242,7 +245,7 @@ const repos = contributions.repos.map((r) => ({
                     <a href={pr.url} target="_blank" rel="noopener">#{pr.number} {pr.title}</a>
                   </li>
                 ))}
-                {cpythonPrs.length === 0 && <li class="section-desc">–</li>}
+                {(prsByRepo[r.repo] ?? []).length === 0 && <li class="section-desc">–</li>}
               </ul>
             </div>
           )}

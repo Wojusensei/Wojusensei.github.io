@@ -77,7 +77,8 @@ export interface GhStats {
   issues: number | null;
   reviews: number | null;
   languages: LangStat[];
-  cpythonPrs: PullRequest[];
+  /** 各上游仓库里本站长的 PR 列表，key 为 owner/name */
+  repoPrs: Record<string, PullRequest[]>;
   /** 上游高星仓库本体星数，key 为 owner/name */
   upstreamStars: Record<string, number>;
   /** 自有仓库星数，key 为仓库短名 */
@@ -92,12 +93,12 @@ const EMPTY: GhStats = {
   issues: null,
   reviews: null,
   languages: [],
-  cpythonPrs: [],
+  repoPrs: {},
   upstreamStars: {},
   ownStars: {},
 };
 
-export async function fetchGhStats(): Promise<GhStats> {
+export async function fetchGhStats(repoFullNames: readonly string[] = []): Promise<GhStats> {
   const userRepos = await gh<any[]>(`/users/${USER}/repos?per_page=100&sort=updated`);
   if (!userRepos) return EMPTY; // 抓取失败：本轮构建降级，下一次定时构建自动恢复
 
@@ -142,19 +143,23 @@ export async function fetchGhStats(): Promise<GhStats> {
     return null;
   })();
 
-  // cpython 的 PR 列表
-  const cpythonSearch = await gh<{ items: any[] }>(
-    `/search/issues?per_page=20&sort=created&q=${encodeURIComponent(
-      `type:pr author:${USER} repo:python/cpython`,
-    )}`,
-  );
-  const cpythonPrs: PullRequest[] = (cpythonSearch?.items ?? []).map((i) => ({
-    number: i.number,
-    title: i.title,
-    url: i.html_url,
-    merged: !!(i.pull_request?.merged_at),
-    state: i.state === 'open' ? 'open' : 'closed',
-  }));
+  // 各上游仓库的 PR 列表（贡献页按仓库分组展示，逐个仓库搜索）
+  const repoPrs: Record<string, PullRequest[]> = {};
+  for (const repo of repoFullNames) {
+    const r = await gh<{ items: any[] }>(
+      `/search/issues?per_page=20&sort=created&q=${encodeURIComponent(
+        `type:pr author:${USER} repo:${repo}`,
+      )}`,
+    );
+    repoPrs[repo] = (r?.items ?? []).map((i) => ({
+      number: i.number,
+      title: i.title,
+      url: i.html_url,
+      merged: !!(i.pull_request?.merged_at),
+      state: i.state === 'open' ? 'open' : 'closed',
+    }));
+    await delay(350); // 搜索接口限流较紧，串行且间隔
+  }
 
   return {
     starsEarned,
@@ -164,7 +169,7 @@ export async function fetchGhStats(): Promise<GhStats> {
     issues,
     reviews,
     languages,
-    cpythonPrs,
+    repoPrs,
     upstreamStars: {},
     ownStars,
   };
