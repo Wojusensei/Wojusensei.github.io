@@ -1,29 +1,32 @@
 ---
-// 作品卡片：整卡跳转 GitHub 仓库；star 数由构建时抓取并烘焙进页面
+// 作品卡片：主体区域跳转 GitHub 仓库；有 homepage 的作品在底部多一个官网入口
+// star 数由构建时抓取并烘焙进页面
 import type { Work } from '../data/works';
 import { site } from '../data/site';
 import Icon from './Icon.astro';
 
 interface Props { work: Work; stars: number | null; }
 const { work, stars } = Astro.props;
-const repos = work.repos ?? [work.repo];
+const ghUrl = `${site.socials.github}/${work.repo}`;
 ---
-<a
-  class="g-card work-card"
-  href={`${site.socials.github}/${work.repo}`}
-  target="_blank"
-  rel="noopener"
->
-  <div class="wc-head">
-    <h3>{work.name}</h3>
-    {stars !== null && (
-      <span class="stars-badge on" title="GitHub stars">
-        <Icon name="star" /><span class="stars-num">{stars}</span>
-      </span>
+<div class="g-card work-card">
+  <a class="wc-main" href={ghUrl} target="_blank" rel="noopener">
+    <div class="wc-head">
+      <h3>{work.name}</h3>
+      {stars !== null && (
+        <span class="stars-badge on" title="GitHub stars">
+          <Icon name="star" /><span class="stars-num">{stars}</span>
+        </span>
+      )}
+    </div>
+    <p class="desc-zh" data-lang-zh>{work.desc}</p>
+    <p class="desc-en" data-lang-en style="display:none">{work.descEn}</p>
+    <div class="tags">{work.tags.map((t) => <span class="tag">{t}</span>)}</div>
+  </a>
+  <div class="wc-foot">
+    <a class="go" href={ghUrl} target="_blank" rel="noopener" data-i18n="works.viewOnGithub">在 GitHub 查看 →</a>
+    {work.homepage && (
+      <a class="go" href={work.homepage} target="_blank" rel="noopener" data-i18n="works.visitSite">访问官网 →</a>
     )}
   </div>
-  <p class="desc-zh" data-lang-zh>{work.desc}</p>
-  <p class="desc-en" data-lang-en style="display:none">{work.descEn}</p>
-  <div class="tags">{work.tags.map((t) => <span class="tag">{t}</span>)}</div>
-  <span class="go" data-i18n="works.viewOnGithub">在 GitHub 查看 →</span>
-</a>
+</div>

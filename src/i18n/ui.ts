@@ -65,6 +65,7 @@ export const dict = {
     title: '作品',
     subtitle: '一些开源项目',
     viewOnGithub: '在 GitHub 查看 →',
+    visitSite: '访问官网 →',
     stars: '星标',
   },
   blog: {
@@ -186,6 +187,7 @@ export const dict = {
       title: 'Works',
       subtitle: 'Some open-source projects',
       viewOnGithub: 'View on GitHub →',
+      visitSite: 'Visit site →',
       stars: 'stars',
     },
     blog: {

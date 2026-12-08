@@ -1,5 +1,6 @@
 // 精选作品数据：描述取自各仓库 README / GitHub 简介，可随时修改补充
 // repo: GitHub 仓库名；repos: 多仓库聚合（如插件合集，star 数取总和）；
+// homepage: 有独立官网/在线版的作品才填，卡片底部会多一个入口
 // icon 已按无 emoji 要求移除
 export interface Work {
   repo: string;
@@ -8,6 +9,7 @@ export interface Work {
   descEn: string;
   tags: string[];
   repos?: string[];
+  homepage?: string;
   featured?: boolean;
 }
 
@@ -62,6 +64,16 @@ export const works: Work[] = [
     desc: '本地服务穿透内网自动生成公网地址，不需要公网 IP。',
     descEn: 'Expose local services through NAT and get a public URL — no public IP needed.',
     tags: ['Python', 'Network'],
+    featured: true,
+  },
+  {
+    repo: 'Arisu-Shrine',
+    name: 'Arisu-Shrine',
+    desc: '有栖神社论坛的开源版，安卓 App 与网页版双端，支持 Markdown 发帖、收藏夹、社务箱。',
+    descEn:
+      'The open-source build of the Arisu Shrine forum, for Android and web, with Markdown posting, collections and an inbox.',
+    tags: ['Kotlin', 'Android', 'Web'],
+    homepage: 'https://arisushrine.com',
     featured: true,
   },
   {

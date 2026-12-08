@@ -481,6 +481,9 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
 
 .work-card { display: flex; flex-direction: column; gap: 10px; color: var(--text); }
 .work-card:hover { text-decoration: none; }
+/* 卡片主体（标题 / 简介 / 标签）整块可点，跳 GitHub；底部那行放 GitHub 与官网入口 */
+.work-card .wc-main { display: flex; flex-direction: column; gap: 10px; color: inherit; flex: 1; }
+.work-card .wc-main:hover { text-decoration: none; }
 .work-card h3 { margin: 0; font-size: 1.14rem; font-weight: 700; letter-spacing: -0.01em; }
 .wc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .stars-badge {
@@ -510,6 +513,8 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
   border: 1px solid var(--glass-border);
 }
 .work-card .go { color: var(--link); font-size: 0.88rem; font-weight: 600; }
+/* 底部入口行：没有官网的作品只有 GitHub 一条，靠左；有官网时两条分列两侧 */
+.work-card .wc-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* ---------- 博客 ---------- */
 /* 博客统计条 */
