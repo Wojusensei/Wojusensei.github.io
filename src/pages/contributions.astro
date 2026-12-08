@@ -3,13 +3,14 @@
 // 访客端零 GitHub 请求，与接口限流彻底无关
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { contributions } from '../data/contributions';
+import { contributions, manualRepos } from '../data/contributions';
 import { fetchGhStats, fetchUpstreamStars, fetchContribCalendar } from '../lib/github-data';
 
-// 只有展示 PR 列表的仓库才去搜索接口取数据（带 plugins 的仓库不占搜索配额）
-const prRepos = contributions.repos.filter((r) => 'fallbackPrs' in r).map((r) => r.repo);
-const stats = await fetchGhStats(prRepos);
-const upstreamStars = await fetchUpstreamStars(contributions.repos.map((r) => r.repo));
+// 自动收录的上游仓库在 fetchGhStats 里按 star 门槛筛出，这里无需传入仓库列表
+const stats = await fetchGhStats();
+const upstreamStars = await fetchUpstreamStars(
+  contributions.manual.map((m) => m.repo),
+);
 // GitHub 工作日志：当前年份贡献日历（构建时抓取，6 小时随定时构建刷新）
 const calYear = new Date().getFullYear();
 const calendar = await fetchContribCalendar(calYear);
@@ -79,19 +80,30 @@ const pieSlices = (() => {
   });
 })();
 
-// 各仓库的 PR 列表：实时抓取为空时回退到该仓库自己的静态兜底（contributions.ts 的 fallbackPrs）
-type Pr = { number: number; title: string; url: string; merged: boolean; state?: string };
-const prsByRepo: Record<string, readonly Pr[]> = {};
-for (const r of contributions.repos) {
-  if (!('fallbackPrs' in r)) continue;
-  const live = stats.repoPrs[r.repo] ?? [];
-  prsByRepo[r.repo] = live.length ? live : r.fallbackPrs;
-}
-
-const repos = contributions.repos.map((r) => ({
-  ...r,
-  ghUrl: `https://github.com/${r.repo}`,
-}));
+// 高星仓库：自动收录（star ≥ 门槛的提过 PR 的仓库）+ 手动维护的插件卡
+// 自动部分由构建时抓取，新增仓库无需改代码；手动部分见 contributions.ts 的 manual
+const repos = [
+  ...stats.upstreamRepos
+    .filter((r) => !manualRepos.includes(r.repo))
+    .map((r) => ({
+      repo: r.repo,
+      ghUrl: `https://github.com/${r.repo}`,
+      stars: r.stars,
+      note: contributions.notes[r.repo]?.zh ?? '',
+      noteEn: contributions.notes[r.repo]?.en ?? '',
+      prs: r.prs,
+      plugins: null as readonly string[] | null,
+    })),
+  ...contributions.manual.map((m) => ({
+    repo: m.repo,
+    ghUrl: `https://github.com/${m.repo}`,
+    stars: upstreamStars[m.repo] ?? null,
+    note: m.note,
+    noteEn: m.noteEn,
+    prs: [] as { number: number; title: string; url: string; merged: boolean; state?: string }[],
+    plugins: m.plugins as readonly string[] | null,
+  })),
+];
 ---
 <Base active="contributions" title="贡献" desc="Wojusensei 对开源社区的贡献">
   <section class="section wrap" style="margin-top:24px">
@@ -210,13 +222,13 @@ const repos = contributions.repos.map((r) => ({
           <div class="wc-head">
             <h3><a href={r.ghUrl} target="_blank" rel="noopener" style="color:var(--text)">{r.repo.split('/')[1]}</a></h3>
             <span class="stars-badge on">
-              <Icon name="star" /><span class="stars-num">{upstreamStars[r.repo] ?? '–'}</span>
+              <Icon name="star" /><span class="stars-num">{r.stars ?? '–'}</span>
             </span>
           </div>
-          <p class="contrib-note" data-lang-zh>{r.note}</p>
-          <p class="contrib-note" data-lang-en style="display:none">{r.noteEn}</p>
+          {r.note && <p class="contrib-note" data-lang-zh>{r.note}</p>}
+          {r.noteEn && <p class="contrib-note" data-lang-en style="display:none">{r.noteEn}</p>}
 
-          {'plugins' in r && r.plugins ? (
+          {r.plugins ? (
             <div style="margin-top:10px">
               <h4 style="margin:0 0 6px;font-size:.9rem;color:var(--text-2)" data-i18n="contrib.pluginsTitle">旗下插件</h4>
               <div class="plugin-list">
@@ -234,7 +246,7 @@ const repos = contributions.repos.map((r) => ({
             <div style="margin-top:10px">
               <h4 style="margin:0 0 6px;font-size:.9rem;color:var(--text-2)">PR</h4>
               <ul class="pr-list">
-                {(prsByRepo[r.repo] ?? []).map((pr) => (
+                {r.prs.map((pr) => (
                   <li>
                     <span class={`pr-badge ${pr.merged ? 'merged' : pr.state === 'closed' ? 'closed' : 'open'}`}>
                       <span data-lang-zh>{pr.merged ? '已合并' : pr.state === 'closed' ? '未合并' : '待审'}</span>
@@ -245,7 +257,7 @@ const repos = contributions.repos.map((r) => ({
                     <a href={pr.url} target="_blank" rel="noopener">#{pr.number} {pr.title}</a>
                   </li>
                 ))}
-                {(prsByRepo[r.repo] ?? []).length === 0 && <li class="section-desc">–</li>}
+                {r.prs.length === 0 && <li class="section-desc">–</li>}
               </ul>
             </div>
           )}

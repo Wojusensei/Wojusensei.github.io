@@ -69,6 +69,13 @@ export interface PullRequest {
   state?: 'open' | 'closed';
 }
 
+/** 自动收录的上游仓库：站长在其上提过 PR，且仓库 star 数达到门槛 */
+export interface UpstreamRepo {
+  repo: string;
+  stars: number;
+  prs: PullRequest[];
+}
+
 export interface GhStats {
   starsEarned: number | null;
   commits: number | null;
@@ -77,8 +84,8 @@ export interface GhStats {
   issues: number | null;
   reviews: number | null;
   languages: LangStat[];
-  /** 各上游仓库里本站长的 PR 列表，key 为 owner/name */
-  repoPrs: Record<string, PullRequest[]>;
+  /** 自动收录的上游仓库（按 star 降序），无需在 contributions.ts 里手动登记 */
+  upstreamRepos: UpstreamRepo[];
   /** 上游高星仓库本体星数，key 为 owner/name */
   upstreamStars: Record<string, number>;
   /** 自有仓库星数，key 为仓库短名 */
@@ -93,12 +100,12 @@ const EMPTY: GhStats = {
   issues: null,
   reviews: null,
   languages: [],
-  repoPrs: {},
+  upstreamRepos: [],
   upstreamStars: {},
   ownStars: {},
 };
 
-export async function fetchGhStats(repoFullNames: readonly string[] = []): Promise<GhStats> {
+export async function fetchGhStats(): Promise<GhStats> {
   const userRepos = await gh<any[]>(`/users/${USER}/repos?per_page=100&sort=updated`);
   if (!userRepos) return EMPTY; // 抓取失败：本轮构建降级，下一次定时构建自动恢复
 
@@ -143,23 +150,9 @@ export async function fetchGhStats(repoFullNames: readonly string[] = []): Promi
     return null;
   })();
 
-  // 各上游仓库的 PR 列表（贡献页按仓库分组展示，逐个仓库搜索）
-  const repoPrs: Record<string, PullRequest[]> = {};
-  for (const repo of repoFullNames) {
-    const r = await gh<{ items: any[] }>(
-      `/search/issues?per_page=20&sort=created&q=${encodeURIComponent(
-        `type:pr author:${USER} repo:${repo}`,
-      )}`,
-    );
-    repoPrs[repo] = (r?.items ?? []).map((i) => ({
-      number: i.number,
-      title: i.title,
-      url: i.html_url,
-      merged: !!(i.pull_request?.merged_at),
-      state: i.state === 'open' ? 'open' : 'closed',
-    }));
-    await delay(350); // 搜索接口限流较紧，串行且间隔
-  }
+  // 上游高星仓库自动收录：一次搜索取回站长的全部 PR，按仓库聚合后筛掉自有仓库，
+  // 再按仓库 star 数过门槛（不逐个仓库搜索，省下搜索接口配额）
+  const upstreamRepos = await fetchUpstreamRepos();
 
   return {
     starsEarned,
@@ -169,10 +162,63 @@ export async function fetchGhStats(repoFullNames: readonly string[] = []): Promi
     issues,
     reviews,
     languages,
-    repoPrs,
+    upstreamRepos,
     upstreamStars: {},
     ownStars,
   };
+}
+
+/** 上游仓库收录门槛：低于这个 star 数的小项目不上贡献页（自有仓库另有作品页） */
+export const UPSTREAM_MIN_STARS = 1000;
+
+// 站长的全部 PR（分页取，最多 3 页 = 300 条，足够覆盖）
+async function fetchAllPrRefs(): Promise<{ repo: string; pr: PullRequest }[]> {
+  const out: { repo: string; pr: PullRequest }[] = [];
+  for (let page = 1; page <= 3; page++) {
+    const r = await gh<{ items: any[] }>(
+      `/search/issues?per_page=100&page=${page}&sort=created&q=${encodeURIComponent(
+        `type:pr author:${USER}`,
+      )}`,
+    );
+    const items = r?.items ?? [];
+    for (const i of items) {
+      out.push({
+        repo: String(i.repository_url ?? '').replace(`${API}/repos/`, ''),
+        pr: {
+          number: i.number,
+          title: i.title,
+          url: i.html_url,
+          merged: !!(i.pull_request?.merged_at),
+          state: i.state === 'open' ? 'open' : 'closed',
+        },
+      });
+    }
+    if (items.length < 100) break;
+    await delay(1000); // 搜索接口限流较紧，翻页之间留间隔
+  }
+  return out;
+}
+
+// 自动挑出「站长提过 PR 且 star ≥ 门槛」的上游仓库，按 star 降序
+export async function fetchUpstreamRepos(): Promise<UpstreamRepo[]> {
+  const refs = await fetchAllPrRefs();
+  const byRepo = new Map<string, PullRequest[]>();
+  for (const { repo, pr } of refs) {
+    // 自有仓库归作品页展示，不重复上贡献页
+    if (!repo || repo.startsWith(`${USER}/`)) continue;
+    const list = byRepo.get(repo) ?? [];
+    list.push(pr);
+    byRepo.set(repo, list);
+  }
+
+  const out: UpstreamRepo[] = [];
+  for (const [repo, prs] of byRepo) {
+    const info = await gh<{ stargazers_count: number }>(`/repos/${repo}`);
+    const stars = info?.stargazers_count ?? 0;
+    if (stars < UPSTREAM_MIN_STARS) continue;
+    out.push({ repo, stars, prs });
+  }
+  return out.sort((a, b) => b.stars - a.stars);
 }
 
 // 上游高星仓库本体星数（如 python/cpython、nonebot/nonebot2）

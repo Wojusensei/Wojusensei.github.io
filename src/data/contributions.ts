@@ -1,49 +1,21 @@
-// 「贡献」板块配置：贡献过的高星仓库（100+ star）
-// 每个仓库的 PR 由 contributions.astro 调用 GitHub 搜索接口按仓库分别抓取；
-// fallbackPrs 为搜索接口限流时的静态兜底（真实 PR，实时数据可用时会被覆盖）
-// plugins 为生态插件列表（star 数实时拉取）
+// 贡献页配置
+// 高星仓库自动收录：站长提过 PR 且仓库 star ≥ 1000 的会由构建时的 GitHub 抓取自动上榜，
+//   无需在这里登记（新增仓库只要提过 PR 就会自己出现，按 star 降序排列）
+// notes：给已知仓库补一句简介（可选；没登记的仓库不显示简介行）
+// manual：不按 PR 展示、而是展示生态插件列表的仓库（如 nonebot2），手动维护
 export const contributions = {
-  repos: [
-    {
-      repo: 'python/cpython',
-      note: 'Python 官方解释器仓库',
-      noteEn: 'The official Python interpreter repository',
-      fallbackPrs: [
-        {
-          number: 153263,
-          title: 'gh-152798: update sys.thread_info.lock documentation to match implementation',
-          url: 'https://github.com/python/cpython/pull/153263',
-          merged: true,
-        },
-        {
-          number: 152994,
-          title: "gh-152798: Revert sys.thread_info.lock to 'semaphore'/None for consistency",
-          url: 'https://github.com/python/cpython/pull/152994',
-          merged: false,
-          state: 'closed',
-        },
-        {
-          number: 152970,
-          title: 'gh-152959: Fix IndexError when <key> appears outside <dict>',
-          url: 'https://github.com/python/cpython/pull/152970',
-          merged: false,
-          state: 'closed',
-        },
-      ],
+  notes: {
+    'python/cpython': {
+      zh: 'Python 官方解释器仓库',
+      en: 'The official Python interpreter repository',
     },
-    {
-      repo: 'fastfetch-cli/fastfetch',
-      note: '高性能系统信息工具',
-      noteEn: 'A fast, feature-rich system information tool',
-      fallbackPrs: [
-        {
-          number: 2791,
-          title: 'Base64: fixes misaligned 32-bit load',
-          url: 'https://github.com/fastfetch-cli/fastfetch/pull/2791',
-          merged: true,
-        },
-      ],
+    'fastfetch-cli/fastfetch': {
+      zh: '高性能系统信息工具',
+      en: 'A fast, feature-rich system information tool',
     },
+  } as Record<string, { zh: string; en: string }>,
+
+  manual: [
     {
       repo: 'nonebot/nonebot2',
       note: 'NoneBot2 跨平台机器人框架',
@@ -58,3 +30,6 @@ export const contributions = {
     },
   ],
 } as const;
+
+// 手动卡片占用的仓库不参与自动收录，避免同一仓库出现两张卡
+export const manualRepos: readonly string[] = contributions.manual.map((m) => m.repo);
