@@ -957,8 +957,17 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
 .pl-name { color: var(--text-2); flex: 1; }
 .pl-pct { font-weight: 700; }
 .contrib-card h3 { margin: 0; font-size: 1.14rem; font-weight: 700; }
-/* 各仓库 PR 数量差别大（cpython 四条 / fastfetch 一条），不拉齐行高，避免卡片底部大片空白 */
-.contrib-grid { align-items: start; }
+/* 各仓库 PR 数量差别大（cpython 四条 / fastfetch 一条），用两列瀑布流：
+   列内紧凑堆叠，既不拉齐行高，也不在矮卡下面空出一大块 */
+.contrib-grid { column-count: 2; column-gap: 18px; }
+.contrib-grid .contrib-card {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  margin-bottom: 18px;
+}
+@media (max-width: 620px) {
+  .contrib-grid { column-count: 1; }
+}
 .contrib-card .wc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .contrib-note { margin: 0; color: var(--text-2); font-size: 0.92rem; line-height: 1.65; }
 .pr-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
