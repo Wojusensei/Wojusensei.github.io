@@ -6,9 +6,14 @@ tags: [随笔, 开发]
 cover: /images/fastfetch.webp
 ---
 
-tldr：[PR #2791](https://github.com/fastfetch-cli/fastfetch/pull/2791) · [issue #2789](https://github.com/fastfetch-cli/fastfetch/issues/2789)，涉及的核心文件 `src/common/impl/base64.c`
+## 起因
 
-## 由来？
+这是个c语言的对性能要求极为苛刻的仓库。参与此仓库只有一点点很简单的念头，一是我喜爱高性能，二是我那时在准备 CCPC （ 中国大学生程序设计竞赛 ），碰巧一直在做一些关于c语言的工作。
+
+
+## 简要
+
+tldr：[PR #2791](https://github.com/fastfetch-cli/fastfetch/pull/2791) · [issue #2789](https://github.com/fastfetch-cli/fastfetch/issues/2789)，涉及的核心文件 `src/common/impl/base64.c`
 
 fastfetch 是一个用 C 写的系统信息工具，25k+ stars。其中在 `ffBase64EncodeRaw()` 里有这么一行：
 
