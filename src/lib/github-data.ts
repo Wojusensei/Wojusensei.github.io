@@ -105,21 +105,47 @@ const EMPTY: GhStats = {
   ownStars: {},
 };
 
-export async function fetchGhStats(): Promise<GhStats> {
-  const userRepos = await gh<any[]>(`/users/${USER}/repos?per_page=100&sort=updated`);
-  if (!userRepos) return EMPTY; // 抓取失败：本轮构建降级，下一次定时构建自动恢复
+// 拉取令牌可访问的全部仓库：自有 + 协作者 + 组织成员仓库，含私有仓库
+// 需要令牌带 repo 权限；失败时回落到公开的自有仓库列表，避免整块数据降级
+async function fetchAccessibleRepos(): Promise<any[]> {
+  const all: any[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const r = await gh<any[]>(
+      `/user/repos?per_page=100&page=${page}&sort=updated&affiliation=owner,collaborator,organization_member&visibility=all`,
+    );
+    if (!Array.isArray(r)) break;
+    all.push(...r);
+    if (r.length < 100) break;
+  }
+  if (all.length) return all;
+  return (await gh<any[]>(`/users/${USER}/repos?per_page=100&sort=updated`)) ?? [];
+}
 
-  const own = userRepos.filter((r) => !r.fork);
+let ghStatsCache: Promise<GhStats> | null = null;
+
+export function fetchGhStats(): Promise<GhStats> {
+  if (!ghStatsCache) ghStatsCache = loadGhStats();
+  return ghStatsCache;
+}
+
+async function loadGhStats(): Promise<GhStats> {
+  const userRepos = await fetchAccessibleRepos();
+  if (!userRepos.length) return EMPTY; // 抓取失败：本轮构建降级，下一次定时构建自动恢复
+
+  const isOwner = (r: any) => String(r.owner?.login ?? '').toLowerCase() === USER.toLowerCase();
+  // 计入总 star 的仓库：自有 + 作为协作者有写权限的（不含 fork，含私有）
+  const mine = userRepos.filter((r) => !r.fork && (isOwner(r) || r.permissions?.push));
   const ownStars: Record<string, number> = {};
   let starsEarned = 0;
-  for (const r of own) {
-    ownStars[r.name] = r.stargazers_count ?? 0;
+  for (const r of mine) {
+    if (isOwner(r)) ownStars[r.name] = r.stargazers_count ?? 0;
     starsEarned += r.stargazers_count ?? 0;
   }
 
-  // 语言占比：按各仓库 languages 字节求和（串行，避免瞬时并发）
+  // 语言占比：只统计公开的自有仓库（沿用旧口径），按各仓库 languages 字节求和（串行，避免瞬时并发）
+  const langRepos = userRepos.filter((r) => !r.fork && isOwner(r) && !r.private);
   const langBytes: Record<string, number> = {};
-  for (const r of own) {
+  for (const r of langRepos) {
     const langs = await gh<Record<string, number>>(`/repos/${r.full_name}/languages`);
     if (!langs) continue;
     for (const [name, bytes] of Object.entries(langs)) {
@@ -213,8 +239,10 @@ export async function fetchUpstreamRepos(): Promise<UpstreamRepo[]> {
 
   const out: UpstreamRepo[] = [];
   for (const [repo, prs] of byRepo) {
-    const info = await gh<{ stargazers_count: number }>(`/repos/${repo}`);
-    const stars = info?.stargazers_count ?? 0;
+    const info = await gh<{ stargazers_count: number; private?: boolean }>(`/repos/${repo}`);
+    // 私有仓库不上公开的贡献页
+    if (!info || info.private) continue;
+    const stars = info.stargazers_count ?? 0;
     if (stars < UPSTREAM_MIN_STARS) continue;
     out.push({ repo, stars, prs });
   }
