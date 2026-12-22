@@ -1,18 +1,18 @@
 ---
 cover: /images/uuz.webp
-title: 纯文档PR？我到底做了什么
-description: 本文将较为详细地讲述本人在鼓起勇气向 CPython 官方解释器仓库做第一次贡献时的踩坑经历。
+title: CPython 贡献日志
+description: 一些对 Cpython 官方解释器贡献的介绍
 date: 2026-09-07
 tags: [随笔,开发]
 ---
 
 # 何处开始？
 
-看过博客的`贡献`板块之后，你会发现那里居然安静地躺着一份我对[CPython](https://github.com/python/cpython)的PR。这份拉取请求**完全没有涉及到python的内核**，看起来就是一个平平无奇的文档PR，仅仅只是对说明文档做了五行改动：删掉三行，添加两行，和修改错别字的贡献坐一桌。是的，这份贡献的含金量可以说相当低下。
+和很多人一样，python 是我的白月光语言，我在小学之时第一次接触编程，即是从那一只温和的蟒蛇开始，后来，又和大部分人一样，学习了c语言。我在很长一段时间里是一个没有主见的人，随波逐流做了很多事情；幸运的是，这里面的一部分后来竟演化为了我的爱好，故我并没有因为儿时的怯懦耽误太多。这两门语言陪伴了我很久，后来学了许多，包括 golang ，包括 rust 等等，但是最为亲昵的还是前面二者。当我遇到一个什么项目，“ 为什么不用 python/c 呢？” 我经常如是说。
 
-那我为什么还要贴出来~~装X~~呢？
+Cpython 是个聚合二者的仓库，也是一个贡献含金量很高的仓库。那时的我与现在不同，他自卑到了极致，常常为此辗转反侧，极其渴望得到他人的认可；于是他壮着胆，准备为这个伟大的开源项目做些什么，使得自己看起来还有点价值。
 
-## 由来？
+## 撞车
 
 在一开始，我其实在处理另一份 issue 。那份议题提出的问题是：XML plist 文件里的 key 标签出现在 dict 容器外部时，解析器没有给出有意义的错误提示，而是直接抛出一个让用户摸不着头脑的 IndexError 。
 
@@ -41,8 +41,8 @@ def end_key(self):
 
 不过，实际上我认为在这个问题中 InvalidFileException 的使用要优于 ValueError ：InvalidFileException 是 plistlib 自己定义的异常，继承自 ValueError。用它的好处是调用者可以精确捕获“plist 文件格式错误”，而不需要捕获所有 ValueError。在一致性上，我提供的方案在模块内模块内的表现是其他解析错误都用 InvalidFileException ，且对于可能出现的错误信息提供了包含行号的报错，显然，对于用户更加友好。当然，这些都是后话了，我相信肯定会有更加厉害也更加热心的贡献者会提出我所想象不到的更优秀的方法来优化这个问题；于我而言，这个被关闭的拉取请求或许可以成为别人的参考，这就够了——当然我也有后悔的事情，就像那句话："It wastes the maintainer's time to close the duplicate PR ."
 
-## 后续？
-毕竟贡献时间处于一个假期，我也处于游手好闲的阶段，于是在PR被拒之后，我开始在 Cpython 的 issue 列表里面闲逛。偶然间，我看到了 Issue #152798 ："sys.thread_info.lock was changed to 'pymutex' in 3.15, even though _thread.Lock had already switched to PyMutex in 3.14 and 3.13.1"。也就是说，报告者发现了两个不一致：在 Python 3.13.1 / 3.14 和 Python 3.15 中，_thread.Lock 底层实现均是已改用了 PyMutex 的；而在后者的 sys.thread_info.lock 返回值已经修改的情况下，前者的返回值仍是"semaphore"（Linux）或 None（Windows）。
+## 文档
+一个下午的偶然之间，我看到了 Issue #152798 ："sys.thread_info.lock was changed to 'pymutex' in 3.15, even though _thread.Lock had already switched to PyMutex in 3.14 and 3.13.1"。也就是说，报告者发现了两个不一致：在 Python 3.13.1 / 3.14 和 Python 3.15 中，_thread.Lock 底层实现均是已改用了 PyMutex 的；而在后者的 sys.thread_info.lock 返回值已经修改的情况下，前者的返回值仍是"semaphore"（Linux）或 None（Windows）。
 
 报告者提出这个改动滞后了—— 根据 ta 的意思，_thread.Lock 早在 3.13.1 / 3.14 就已经切到 PyMutex，但 sys.thread_info.lock 直到 3.15 才改；PyMutex 本身底层仍然依赖平台相关的同步原语（POSIX semaphore、pthread_cond + pthread_mutex、Windows CreateSemaphore），所以返回 "pymutex" 反而让它的含义变得模糊，建议把 sys.thread_info.lock 改回原来的值。
 
@@ -77,7 +77,9 @@ PR 在调试之后正常通过了 CI 审核，但是这个看起来 nonsense 的
    * ``"pymutex"``: a lock uses the :c:type:`PyMutex` implementation (Python 3.15 and newer)
    * ``None`` if this information is unknown
 ```
-对，只是让文档和代码实际行为保持同步而已。最后我也收到了 PR 被 merge 的通知——虽然那个时候我还在为第一份 PR 撞车而惋惜，因为那一份才是我花了大精力进行修改的成果。
+对，只是让文档和代码实际行为保持同步而已。最后我也收到了 PR 被 merge 的通知。
+
+## 还未更新
 
 
 
