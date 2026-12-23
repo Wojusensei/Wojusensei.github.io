@@ -9,6 +9,7 @@ const SELECTOR = [
   '.g-card',
   '.section-head',
   '.blog-stats',
+  '.blog-sort-row',
   '.hero-copy',
   '.hero-standee',
   '.post-adj',
