@@ -1,5 +1,5 @@
 ---
-title: Fastfetch贡献日志
+title: Fastfetch 贡献日志
 description: 备赛CCPC过程中感觉自己对于c语言的理解更上一层楼，遂找到著名的c语言仓库Fastfetch修掉一个只有 UBSan 才会现形的未定义行为。
 date: 2026-12-19
 tags: [随笔, 开发]
