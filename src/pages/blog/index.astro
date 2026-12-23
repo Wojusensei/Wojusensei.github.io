@@ -32,12 +32,15 @@ const latest = posts.length ? posts[0].data.date.toISOString().slice(0, 10) : ''
       </p>
     )}
     {posts.length > 1 && (
-      <div class="blog-sort" role="group" aria-label="文章排序" data-i18n-attr="aria-label:blog.sortLabel">
+      <div class="blog-sort-row">
         <span class="blog-sort-label" data-i18n="blog.sortLabel">排序</span>
-        <button type="button" class="blog-sort-btn" data-sort="newest" aria-pressed="true" data-i18n="blog.sortNewest">最新</button>
-        <button type="button" class="blog-sort-btn" data-sort="oldest" aria-pressed="false" data-i18n="blog.sortOldest">最早</button>
-        <button type="button" class="blog-sort-btn" data-sort="longest" aria-pressed="false" data-i18n="blog.sortLongest">最长</button>
-        <button type="button" class="blog-sort-btn" data-sort="shortest" aria-pressed="false" data-i18n="blog.sortShortest">最短</button>
+        <div class="blog-sort" role="group" aria-label="文章排序" data-i18n-attr="aria-label:blog.sortLabel">
+          <span class="blog-sort-thumb" aria-hidden="true"></span>
+          <button type="button" class="blog-sort-btn" data-sort="newest" aria-pressed="true" data-i18n="blog.sortNewest">最新</button>
+          <button type="button" class="blog-sort-btn" data-sort="oldest" aria-pressed="false" data-i18n="blog.sortOldest">最早</button>
+          <button type="button" class="blog-sort-btn" data-sort="longest" aria-pressed="false" data-i18n="blog.sortLongest">最长</button>
+          <button type="button" class="blog-sort-btn" data-sort="shortest" aria-pressed="false" data-i18n="blog.sortShortest">最短</button>
+        </div>
       </div>
     )}
     {posts.length === 0 ? (
@@ -77,10 +80,12 @@ const latest = posts.length ? posts[0].data.date.toISOString().slice(0, 10) : ''
   </section>
 </Base>
 <script>
-  // 博客列表排序：置顶文章始终在最前，其余按所选方式排序；选择记在本地
+  // 博客列表排序 + 可拖拽弹簧滑块：置顶文章始终在最前，选择记在本地
   type SortMode = 'newest' | 'oldest' | 'longest' | 'shortest';
   const SORT_KEY = 'woju-blog-sort';
   const MODES: SortMode[] = ['newest', 'oldest', 'longest', 'shortest'];
+  const SPRING_K = 220;
+  const SPRING_C = 18;
 
   function sortPosts(mode: SortMode) {
     const list = document.querySelector<HTMLElement>('.post-list');
@@ -110,30 +115,289 @@ const latest = posts.length ? posts[0].data.date.toISOString().slice(0, 10) : ''
     list.replaceChildren(...sorted);
   }
 
-  function applySort(mode: SortMode) {
-    sortPosts(mode);
-    document.querySelectorAll<HTMLButtonElement>('.blog-sort-btn').forEach((btn) => {
-      btn.setAttribute('aria-pressed', btn.dataset.sort === mode ? 'true' : 'false');
-    });
-  }
+  let teardown: (() => void) | null = null;
 
-  // 挂 astro:page-load：首次加载与客户端导航后都会执行
-  document.addEventListener('astro:page-load', () => {
-    const buttons = document.querySelectorAll<HTMLButtonElement>('.blog-sort-btn');
-    if (!buttons.length) return;
+  function initBlogSort(): (() => void) | null {
+    const track = document.querySelector<HTMLElement>('.blog-sort');
+    const thumb = track?.querySelector<HTMLElement>('.blog-sort-thumb');
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.blog-sort-btn'));
+    if (!track || !thumb || buttons.length < 2) return null;
+
+    const abort = new AbortController();
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let mode: SortMode = 'newest';
     try {
       const saved = localStorage.getItem(SORT_KEY);
       if (saved && (MODES as string[]).includes(saved)) mode = saved as SortMode;
-    } catch { /* 存储不可用时按默认排序 */ }
-    applySort(mode);
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const next = btn.dataset.sort as SortMode | undefined;
-        if (!next || !(MODES as string[]).includes(next)) return;
-        try { localStorage.setItem(SORT_KEY, next); } catch { /* 静默 */ }
-        applySort(next);
+    } catch { /* 存储不可用时用默认排序 */ }
+
+    type DragState = {
+      pointerId: number;
+      startX: number;
+      startY: number;
+      originX: number;
+      targetBtn: HTMLButtonElement | null;
+      moved: boolean;
+    };
+    let drag: DragState | null = null;
+    let suppressClickUntil = 0;
+    let currentX = 0;
+    let currentW = 0;
+    let targetX = 0;
+    let targetW = 0;
+    let velX = 0;
+    let velW = 0;
+    let raf = 0;
+    let lastTime = 0;
+
+    const modeOf = (btn: HTMLButtonElement | null | undefined): SortMode | null =>
+      (btn?.dataset.sort as SortMode | undefined) ?? null;
+    const activeBtn = () => buttons.find((b) => b.dataset.sort === mode) ?? buttons[0];
+    const btnGeom = (btn: HTMLButtonElement) => {
+      const tr = track.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      return { x: br.left - tr.left - track.clientLeft, w: br.width };
+    };
+    const render = () => {
+      thumb.style.transform = `translate3d(${currentX}px, 0, 0)`;
+      thumb.style.width = `${currentW}px`;
+    };
+    const snap = (btn: HTMLButtonElement) => {
+      const g = btnGeom(btn);
+      targetX = g.x;
+      targetW = g.w;
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      currentX = targetX;
+      currentW = targetW;
+      velX = 0;
+      velW = 0;
+      lastTime = 0;
+      render();
+    };
+    function tick(now: number) {
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(0.032, (now - lastTime) / 1000);
+      lastTime = now;
+      const steps = Math.max(1, Math.ceil(dt / 0.008));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        velX += (SPRING_K * (targetX - currentX) - SPRING_C * velX) * h;
+        currentX += velX * h;
+        velW += (SPRING_K * (targetW - currentW) - SPRING_C * velW) * h;
+        currentW += velW * h;
+      }
+      render();
+      const settled =
+        Math.abs(targetX - currentX) < 0.2 &&
+        Math.abs(velX) < 0.5 &&
+        Math.abs(targetW - currentW) < 0.2 &&
+        Math.abs(velW) < 0.5;
+      if (settled) {
+        currentX = targetX;
+        currentW = targetW;
+        velX = 0;
+        velW = 0;
+        render();
+        raf = 0;
+        lastTime = 0;
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    const wake = () => {
+      if (raf) return;
+      lastTime = 0;
+      raf = requestAnimationFrame(tick);
+    };
+    const aim = (btn: HTMLButtonElement, immediate = false) => {
+      const g = btnGeom(btn);
+      targetX = g.x;
+      targetW = g.w;
+      if (immediate || reduceMotion) {
+        snap(btn);
+        return;
+      }
+      wake();
+    };
+    const setPressed = () => {
+      buttons.forEach((b) => {
+        b.setAttribute('aria-pressed', b.dataset.sort === mode ? 'true' : 'false');
       });
+    };
+    const selectMode = (next: SortMode) => {
+      mode = next;
+      setPressed();
+      sortPosts(mode);
+      try {
+        localStorage.setItem(SORT_KEY, mode);
+      } catch { /* 静默 */ }
+      aim(activeBtn());
+    };
+    const nearestToThumb = () => {
+      const center = targetX + targetW / 2;
+      let best = buttons[0];
+      let bestDist = Infinity;
+      for (const b of buttons) {
+        const g = btnGeom(b);
+        const d = Math.abs(g.x + g.w / 2 - center);
+        if (d < bestDist) {
+          bestDist = d;
+          best = b;
+        }
+      }
+      return best;
+    };
+    const nearestToX = (x: number) => {
+      let best = buttons[0];
+      let bestDist = Infinity;
+      for (const b of buttons) {
+        const g = btnGeom(b);
+        const d = Math.abs(g.x + g.w / 2 - x);
+        if (d < bestDist) {
+          bestDist = d;
+          best = b;
+        }
+      }
+      return best;
+    };
+    const endDrag = () => {
+      if (!drag) return;
+      const pointerId = drag.pointerId;
+      drag = null;
+      track.classList.remove('is-dragging');
+      document.documentElement.classList.remove('sort-dragging');
+      try {
+        track.releasePointerCapture(pointerId);
+      } catch { /* 未捕获或指针已结束时忽略 */ }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+    };
+    function onPointerDown(e: PointerEvent) {
+      if (drag) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const targetBtn = e.target instanceof Element
+        ? e.target.closest<HTMLButtonElement>('button.blog-sort-btn')
+        : null;
+      const tr = track.getBoundingClientRect();
+      const localX = e.clientX - tr.left - track.clientLeft;
+      const originBtn = targetBtn ?? nearestToX(localX);
+      drag = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        originX: btnGeom(originBtn).x,
+        targetBtn,
+        moved: false,
+      };
+      window.addEventListener('pointermove', onPointerMove, { passive: false });
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
+    }
+    function onPointerMove(e: PointerEvent) {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.abs(dy) > Math.abs(dx)) {
+          endDrag();
+          return;
+        }
+        drag.moved = true;
+        try {
+          track.setPointerCapture(e.pointerId);
+        } catch { /* 指针已离开时忽略 */ }
+        track.classList.add('is-dragging');
+        document.documentElement.classList.add('sort-dragging');
+      }
+      if (e.cancelable) e.preventDefault();
+      const minX = btnGeom(buttons[0]).x;
+      const maxX = btnGeom(buttons[buttons.length - 1]).x;
+      targetX = Math.min(maxX, Math.max(minX, drag.originX + dx));
+      targetW = btnGeom(nearestToThumb()).w;
+      if (reduceMotion) {
+        currentX = targetX;
+        currentW = targetW;
+        render();
+      } else {
+        wake();
+      }
+    }
+    function onPointerUp(e: PointerEvent) {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      const moved = drag.moved;
+      const targetBtn = drag.targetBtn;
+      endDrag();
+      if (moved) {
+        suppressClickUntil = performance.now() + 150;
+        const next = modeOf(nearestToThumb());
+        if (next && MODES.includes(next)) selectMode(next);
+        return;
+      }
+      if (!targetBtn) {
+        const next = modeOf(nearestToThumb());
+        if (next && MODES.includes(next)) selectMode(next);
+      }
+    }
+    function onPointerCancel(e: PointerEvent) {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      endDrag();
+      aim(activeBtn());
+    }
+    const onClick = (e: MouseEvent) => {
+      if (performance.now() < suppressClickUntil) {
+        suppressClickUntil = 0;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const btn = e.target instanceof Element
+        ? e.target.closest<HTMLButtonElement>('button.blog-sort-btn')
+        : null;
+      if (!btn) return;
+      const next = modeOf(btn);
+      if (next && MODES.includes(next)) selectMode(next);
+    };
+
+    setPressed();
+    sortPosts(mode);
+    const initial = btnGeom(activeBtn());
+    currentX = targetX = initial.x;
+    currentW = targetW = initial.w;
+    render();
+    track.classList.add('is-ready');
+
+    track.addEventListener('pointerdown', onPointerDown, { signal: abort.signal });
+    track.addEventListener('click', onClick, { signal: abort.signal });
+    window.addEventListener('woju-lang', () => {
+      if (!drag) aim(activeBtn(), true);
+    }, { signal: abort.signal });
+    const ro = new ResizeObserver(() => {
+      if (!drag) aim(activeBtn(), true);
     });
+    ro.observe(track);
+    if (document.fonts) {
+      document.fonts.ready.then(() => {
+        if (!drag && track.isConnected) aim(activeBtn(), true);
+      });
+    }
+
+    return () => {
+      abort.abort();
+      ro.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      endDrag();
+      document.documentElement.classList.remove('sort-dragging');
+    };
+  }
+
+  // 挂 astro:page-load：首次加载与客户端导航后都会重新初始化
+  document.addEventListener('astro:page-load', () => {
+    teardown?.();
+    teardown = initBlogSort();
   });
 </script>

@@ -520,27 +520,79 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
 /* 博客统计条 */
 .blog-stats { color: var(--text-3); font-size: 0.86rem; margin: -4px 0 20px; }
 
-/* 博客排序分段按钮 */
-.blog-sort {
+/* 博客排序胶囊：排序文字在胶囊外，四个选项装在可拖拽的玻璃滑块里 */
+.blog-sort-row {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 12px;
   margin: -8px 0 20px;
-  padding: 4px;
   max-width: 100%;
+}
+.blog-sort-label {
+  flex: none;
+  padding-left: 4px;
+  color: var(--text-3);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.blog-sort {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 4px;
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--glass-bg);
+  box-shadow:
+    inset 0 1px 1px var(--glass-rim-top),
+    inset 0 -2px 3px var(--glass-rim-bottom),
+    0 8px 22px rgba(2, 6, 18, 0.2);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
 }
-.blog-sort-label {
-  padding: 0 8px 0 10px;
-  color: var(--text-3);
-  font-size: 0.78rem;
-  font-weight: 600;
+.blog-sort.is-dragging { cursor: grabbing; }
+.blog-sort-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass-bg-strong);
+  box-shadow:
+    inset 0 1px 1px var(--glass-rim-top),
+    inset 0 -1px 2px var(--glass-rim-bottom),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent),
+    0 4px 12px rgba(2, 6, 18, 0.24);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: box-shadow 0.2s ease;
+  will-change: transform, width;
+}
+.blog-sort.is-ready .blog-sort-thumb { opacity: 1; }
+.blog-sort.is-dragging .blog-sort-thumb {
+  box-shadow:
+    inset 0 1px 1px var(--glass-rim-top),
+    inset 0 -1px 2px var(--glass-rim-bottom),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+    0 10px 22px rgba(2, 6, 18, 0.32);
 }
 .blog-sort-btn {
-  padding: 7px 12px;
+  position: relative;
+  z-index: 1;
+  padding: 7px 13px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -550,15 +602,26 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+  cursor: inherit;
+  transition: color 0.25s ease;
   -webkit-tap-highlight-color: transparent;
 }
 .blog-sort-btn:hover { color: var(--text); }
-.blog-sort-btn[aria-pressed='true'] {
-  color: var(--text);
+.blog-sort-btn[aria-pressed='true'] { color: var(--text); }
+.blog-sort:not(.is-ready) .blog-sort-btn[aria-pressed='true'] {
   background: var(--glass-bg-strong);
   box-shadow: inset 0 1px 1px var(--glass-rim-top), inset 0 -1px 2px var(--glass-rim-bottom);
+}
+.blog-sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.sort-dragging,
+html.sort-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+@media (max-width: 340px) {
+  .blog-sort { gap: 0; }
+  .blog-sort-btn { padding: 7px 8px; }
 }
 
 /* 博客列表：单列通栏大卡（版面宽度 = 1240px 砍 15%） */
