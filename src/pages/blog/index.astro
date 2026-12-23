@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { getCollection } from 'astro:content';
 import { readingMinutes } from '../../lib/blog';
 
-// 排序：带「置顶」标签的文章固定最前，其余按日期倒序
+// 排序：带置顶标签的文章固定最前，其余按日期倒序；前端可切换日期正序、阅读时长
 const isPinned = (p: (typeof posts)[number]) => p.data.tags?.includes('置顶') ?? false;
 const posts = (await getCollection('blog')).sort((a, b) => {
   const pa = isPinned(a) ? 1 : 0;
@@ -31,12 +31,27 @@ const latest = posts.length ? posts[0].data.date.toISOString().slice(0, 10) : ''
         </span>
       </p>
     )}
+    {posts.length > 1 && (
+      <div class="blog-sort" role="group" aria-label="文章排序" data-i18n-attr="aria-label:blog.sortLabel">
+        <span class="blog-sort-label" data-i18n="blog.sortLabel">排序</span>
+        <button type="button" class="blog-sort-btn" data-sort="newest" aria-pressed="true" data-i18n="blog.sortNewest">最新</button>
+        <button type="button" class="blog-sort-btn" data-sort="oldest" aria-pressed="false" data-i18n="blog.sortOldest">最早</button>
+        <button type="button" class="blog-sort-btn" data-sort="longest" aria-pressed="false" data-i18n="blog.sortLongest">最长</button>
+        <button type="button" class="blog-sort-btn" data-sort="shortest" aria-pressed="false" data-i18n="blog.sortShortest">最短</button>
+      </div>
+    )}
     {posts.length === 0 ? (
       <p class="section-desc" data-i18n="blog.empty">还没有文章，第一篇正在路上。</p>
     ) : (
       <div class="post-list">
         {posts.map((p) => (
-          <a class="g-card post-item" href={`/blog/${p.id}/`}>
+          <a
+            class="g-card post-item"
+            href={`/blog/${p.id}/`}
+            data-pinned={isPinned(p) ? '1' : '0'}
+            data-date={String(p.data.date.valueOf())}
+            data-minutes={String(readingMinutes(p.body))}
+          >
             <span class="post-cover" transition:name={`post-cover-${p.id}`} aria-hidden="true">
               <img src={p.data.cover ?? '/images/cover-blog.webp'} width="1200" height="765" alt="" loading="lazy" />
             </span>
@@ -61,3 +76,64 @@ const latest = posts.length ? posts[0].data.date.toISOString().slice(0, 10) : ''
     )}
   </section>
 </Base>
+<script>
+  // 博客列表排序：置顶文章始终在最前，其余按所选方式排序；选择记在本地
+  type SortMode = 'newest' | 'oldest' | 'longest' | 'shortest';
+  const SORT_KEY = 'woju-blog-sort';
+  const MODES: SortMode[] = ['newest', 'oldest', 'longest', 'shortest'];
+
+  function sortPosts(mode: SortMode) {
+    const list = document.querySelector<HTMLElement>('.post-list');
+    if (!list) return;
+    const items = Array.from(list.querySelectorAll<HTMLElement>(':scope > .post-item'));
+    if (items.length < 2) return;
+    const num = (el: HTMLElement, key: 'date' | 'minutes') => {
+      const v = Number(el.dataset[key]);
+      return Number.isFinite(v) ? v : 0;
+    };
+    const sorted = [...items].sort((a, b) => {
+      const pa = a.dataset.pinned === '1' ? 1 : 0;
+      const pb = b.dataset.pinned === '1' ? 1 : 0;
+      if (pa !== pb) return pb - pa;
+      let diff = 0;
+      if (mode === 'newest' || mode === 'oldest') {
+        diff = num(a, 'date') - num(b, 'date');
+        if (mode === 'newest') diff = -diff;
+      } else {
+        diff = num(a, 'minutes') - num(b, 'minutes');
+        if (mode === 'longest') diff = -diff;
+      }
+      // 排序值相同时按日期新到旧兜底
+      return diff !== 0 ? diff : num(b, 'date') - num(a, 'date');
+    });
+    if (sorted.every((el, i) => el === items[i])) return;
+    list.replaceChildren(...sorted);
+  }
+
+  function applySort(mode: SortMode) {
+    sortPosts(mode);
+    document.querySelectorAll<HTMLButtonElement>('.blog-sort-btn').forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.dataset.sort === mode ? 'true' : 'false');
+    });
+  }
+
+  // 挂 astro:page-load：首次加载与客户端导航后都会执行
+  document.addEventListener('astro:page-load', () => {
+    const buttons = document.querySelectorAll<HTMLButtonElement>('.blog-sort-btn');
+    if (!buttons.length) return;
+    let mode: SortMode = 'newest';
+    try {
+      const saved = localStorage.getItem(SORT_KEY);
+      if (saved && (MODES as string[]).includes(saved)) mode = saved as SortMode;
+    } catch { /* 存储不可用时按默认排序 */ }
+    applySort(mode);
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.sort as SortMode | undefined;
+        if (!next || !(MODES as string[]).includes(next)) return;
+        try { localStorage.setItem(SORT_KEY, next); } catch { /* 静默 */ }
+        applySort(next);
+      });
+    });
+  });
+</script>

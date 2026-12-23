@@ -71,6 +71,11 @@ export const dict = {
   blog: {
     title: '博客',
     subtitle: '一些笔记',
+    sortLabel: '排序',
+    sortNewest: '最新',
+    sortOldest: '最早',
+    sortLongest: '最长',
+    sortShortest: '最短',
     readMore: '继续阅读 →',
     readTime: '分钟阅读',
     readTimePrefix: '约',
@@ -193,6 +198,11 @@ export const dict = {
     blog: {
       title: 'Blog',
       subtitle: 'Some notes',
+      sortLabel: 'Sort',
+      sortNewest: 'Newest',
+      sortOldest: 'Oldest',
+      sortLongest: 'Longest',
+      sortShortest: 'Shortest',
       readMore: 'Read more →',
       readTime: 'min read',
       readTimePrefix: '~',
