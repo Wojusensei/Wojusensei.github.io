@@ -1,5 +1,5 @@
 - Astro + WebGL + Matter.js
-- local dev：
+- 本地开发：
 ```bash
 npm install
 npm run dev
