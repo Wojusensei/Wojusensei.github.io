@@ -20,7 +20,7 @@ import { site } from '../data/site';
       <button class="g-btn pill" data-qr={site.donate.alipayQR} aria-pressed="false" data-i18n="donate.alipay">支付宝</button>
     </div>
     <div class="qr-stage">
-      <img id="donate-qr" src={site.donate.wechatQR} alt="赞赏码 / 收款码" />
+      <img id="donate-qr" alt="赞赏码 / 收款码" decoding="async" />
     </div>
     {site.donate.afdian && (
       <p style="text-align:center;margin:10px 0 0">
@@ -48,6 +48,14 @@ import { site } from '../data/site';
     document.querySelectorAll<HTMLButtonElement>('[data-donate-open]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
   }
 
+  function loadQr(modal: HTMLElement, src?: string) {
+    const img = modal.querySelector<HTMLImageElement>('#donate-qr');
+    if (!img) return;
+    const active = modal.querySelector<HTMLButtonElement>('[data-qr][aria-pressed="true"]');
+    const target = src ?? active?.dataset.qr;
+    if (target && img.getAttribute('src') !== target) img.src = target;
+  }
+
   document.addEventListener('click', (e) => {
     const el = e.target as HTMLElement;
     const modal = document.getElementById('donate-modal');
@@ -55,8 +63,12 @@ import { site } from '../data/site';
 
     if (el.closest('[data-donate-open]')) {
       modal.querySelector<HTMLElement>('#donate-note')!.textContent = noteText(modal);
+      loadQr(modal);
       modal.classList.add('open');
       document.querySelectorAll<HTMLButtonElement>('[data-donate-open]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
+      // 用户主动打开打赏后，再预热另一张收款码，切换零延迟（不在页面加载时预载）
+      const other = modal.querySelector<HTMLButtonElement>('[data-qr][aria-pressed="false"]');
+      if (other?.dataset.qr) new Image().src = other.dataset.qr;
       return;
     }
     if (el.closest('[data-donate-close]') || el.id === 'donate-modal') {
@@ -77,25 +89,11 @@ import { site } from '../data/site';
     if (tab) {
       modal.querySelectorAll<HTMLButtonElement>('[data-qr]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
       tab.setAttribute('aria-pressed', 'true');
-      modal.querySelector<HTMLImageElement>('#donate-qr')!.src = tab.dataset.qr!;
+      loadQr(modal, tab.dataset.qr!);
     }
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeModal();
   });
-
-  // 预载两张收款码：此前支付宝码在首次点击时才开始下载解码，切换会卡一下；
-  // 页面空闲时提前拉取，之后切换零延迟
-  const preload = () => {
-    document.querySelectorAll<HTMLButtonElement>('[data-qr]').forEach((tab) => {
-      const img = new Image();
-      img.src = tab.dataset.qr!;
-    });
-  };
-  if ('requestIdleCallback' in window) {
-    requestIdleCallback(preload, { timeout: 4000 });
-  } else {
-    setTimeout(preload, 3000);
-  }
 </script>
