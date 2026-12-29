@@ -8,8 +8,53 @@ import { initReveal } from './reveal';
 import { initHeroAvatar } from './heroAvatar';
 import { initCardLensFilter } from './cardFilter';
 import { initTilt } from './tilt';
-import { initBaFx } from './ba-fx';
 import { initTheme, initLang } from '../toggles';
+
+// 蔚蓝档案点击特效 + 光标拖尾库体积较大（约 567KB，gzip 约 240KB）：
+// 不进首屏包，等页面空闲或首次交互时再按需加载，避免阻塞首屏/导航
+let baFxInit: (() => void) | null = null;
+let baFxLoading = false;
+let baFxArmed = false;
+
+function loadBaFx() {
+  if (baFxInit) {
+    baFxInit();
+    return;
+  }
+  if (baFxLoading) return;
+  baFxLoading = true;
+  import('./ba-fx')
+    .then((m) => {
+      baFxInit = m.initBaFx;
+      baFxLoading = false;
+      baFxInit();
+    })
+    .catch(() => { baFxLoading = false; });
+}
+
+function setupBaFx() {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (reduce || saveData) return;
+  if (baFxInit) {
+    baFxInit();
+    return;
+  }
+  if (baFxLoading || baFxArmed) return;
+  baFxArmed = true;
+  const trigger = () => {
+    window.removeEventListener('pointerdown', trigger);
+    window.removeEventListener('touchstart', trigger);
+    if (!baFxInit && !baFxLoading) loadBaFx();
+  };
+  window.addEventListener('pointerdown', trigger, { passive: true });
+  window.addEventListener('touchstart', trigger, { passive: true });
+  const ric = (window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  }).requestIdleCallback;
+  if (ric) ric(() => { if (!baFxInit && !baFxLoading) loadBaFx(); }, { timeout: 4000 });
+  else setTimeout(() => { if (!baFxInit && !baFxLoading) loadBaFx(); }, 2500);
+}
 
 function start() {
   initParticles();
@@ -24,8 +69,8 @@ function start() {
     initCardLensFilter();
     initTilt();
   }
-  // 蔚蓝档案点击 + 光标拖尾特效：两种皮肤都保留（站长要求）
-  initBaFx();
+  // 蔚蓝档案点击 + 光标拖尾特效：两种皮肤都保留（站长要求），按需加载
+  setupBaFx();
 
   // 右下角皮肤切换：写入偏好 → 加载幕 → 留在当前页面换肤
   // 方向以 localStorage 为准（客户端导航后 dataset.skin 可能滞后）；

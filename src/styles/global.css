@@ -110,6 +110,38 @@ a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 
 img { max-width: 100%; }
 
+/* 顶部导航进度条：客户端切页时立即出现，避免慢网络下点板块像没反应 */
+#nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 250;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.18s ease;
+}
+#nav-progress.is-loading { opacity: 1; }
+#nav-progress::after {
+  content: '';
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transform: translateX(-100%);
+}
+#nav-progress.is-loading::after { animation: nav-progress-slide 1.1s ease-in-out infinite; }
+@keyframes nav-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(320%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #nav-progress.is-loading::after { animation: none; transform: translateX(0); width: 100%; }
+}
+
 /* ---------- 星尘粒子层（在薄纱之上、内容之下，会被玻璃折射） ---------- */
 #particle-canvas {
   position: fixed;

@@ -23,10 +23,37 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
     <meta name="description" content={desc} />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- 星空底图在 CSS 里引用，preload 让它更早开始下载（首屏 LCP） -->
-    <link rel="preload" as="image" href="/images/bg.webp" fetchpriority="high" />
-    <!-- 中文正文字体：思源宋体分片自托管（unicode-range 只覆盖 CJK，字体栈排最前，英文不受影响） -->
-    <link rel="stylesheet" href="/fonts/noto-serif-sc-cjk.css" />
+    <script is:inline>
+      // 按当前皮肤只预加载会用到的背景图（毛玻璃 33KB / 液态 167KB）
+      (function () {
+        var skin = 'frosted';
+        try { skin = localStorage.getItem('woju-skin') || 'frosted'; } catch (e) {}
+        var l = document.createElement('link');
+        l.rel = 'preload';
+        l.as = 'image';
+        l.href = skin === 'liquid' ? '/images/bg.webp' : '/images/bg-frosted.webp';
+        l.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(l);
+      })();
+    </script>
+    <!-- 中文正文字体：思源宋体分片自托管，空闲时异步加载，不阻塞首屏渲染 -->
+    <noscript><link rel="stylesheet" href="/fonts/noto-serif-sc-cjk.css" /></noscript>
+    <script is:inline>
+      (function () {
+        function loadFontCss() {
+          if (document.querySelector('link[data-font-css]')) return;
+          var l = document.createElement('link');
+          l.rel = 'stylesheet';
+          l.href = '/fonts/noto-serif-sc-cjk.css';
+          l.dataset.fontCss = '';
+          document.head.appendChild(l);
+        }
+        document.addEventListener('astro:page-load', loadFontCss);
+        var ric = window.requestIdleCallback;
+        if (ric) ric(loadFontCss, { timeout: 1500 });
+        else setTimeout(loadFontCss, 600);
+      })();
+    </script>
     <!-- 双皮肤：液态玻璃皮肤层（毛玻璃为默认，脚本按存储决定启用哪层） -->
     <link rel="stylesheet" href="/skins/liquid.css" data-skin-liquid />
     <script is:inline>
@@ -69,6 +96,7 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
     </script>
   </head>
   <body>
+    <div id="nav-progress" aria-hidden="true"></div>
     <!-- 首次进站加载幕：每会话一次（sessionStorage），客户端导航与后续刷新不出现；3.5s 兜底必消失 -->
     <script is:inline>
       (function () {
@@ -107,6 +135,29 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
     </button>
     <script>
       import '../lib/glass/main';
+    </script>
+    <script is:inline>
+      (function () {
+        var hideTimer = 0;
+        function bar() {
+          return document.getElementById('nav-progress');
+        }
+        function done() {
+          if (hideTimer) clearTimeout(hideTimer);
+          hideTimer = 0;
+          var b = bar();
+          if (b) b.classList.remove('is-loading');
+        }
+        function show() {
+          if (hideTimer) clearTimeout(hideTimer);
+          var b = bar();
+          if (b) b.classList.add('is-loading');
+          hideTimer = setTimeout(done, 12000);
+        }
+        document.addEventListener('astro:before-preparation', show);
+        document.addEventListener('astro:after-swap', done);
+        document.addEventListener('astro:page-load', done);
+      })();
     </script>
   </body>
 </html>
