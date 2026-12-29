@@ -15,7 +15,9 @@ const posts = (await getCollection('blog')).sort((a, b) => {
 // 统计条：篇数 / 总字数 / 最近更新
 const totalChars = posts.reduce((s, p) => s + (p.body ?? '').replace(/\s/g, '').length, 0);
 const wordsLabel = totalChars >= 1000 ? (totalChars / 1000).toFixed(1) + 'k' : String(totalChars);
-const latest = posts.length ? posts[0].data.date.toISOString().slice(0, 10) : '';
+const latest = posts.length
+  ? new Date(Math.max(...posts.map((p) => p.data.date.valueOf()))).toISOString().slice(0, 10)
+  : '';
 ---
 <Base active="blog" title="博客" desc="Wojusensei 的博客：技术笔记、开发日志与随想">
   <section class="section wrap wrap-wide" style="margin-top:24px">
