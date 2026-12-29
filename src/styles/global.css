@@ -1392,6 +1392,7 @@ html.sort-dragging * {
   gap: 4px;
   overflow: hidden;
 }
+.side-post.is-hidden { display: none; }
 .side-post {
   flex: none;
   display: flex;

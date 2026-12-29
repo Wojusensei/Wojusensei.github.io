@@ -92,4 +92,32 @@ const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
     </div>
   </section>
   </div>
+  <script>
+    // 最新文章侧栏：按当前可用高度取出能完整放下的条数，其余整条隐藏（队列先进先出）
+    let sideObserver: ResizeObserver | null = null;
+    function fitSideList() {
+      const list = document.querySelector<HTMLElement>('.side-list');
+      if (!list) return;
+      const items = Array.from(list.querySelectorAll<HTMLElement>('.side-post'));
+      if (!items.length) return;
+      const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+      const rowH = items[0].getBoundingClientRect().height;
+      if (!rowH) return;
+      const fit = Math.max(0, Math.floor((list.clientHeight + gap) / (rowH + gap)));
+      items.forEach((el, i) => el.classList.toggle('is-hidden', i >= fit));
+    }
+    document.addEventListener('astro:page-load', () => {
+      sideObserver?.disconnect();
+      sideObserver = null;
+      fitSideList();
+      const list = document.querySelector<HTMLElement>('.side-list');
+      if (list && 'ResizeObserver' in window) {
+        sideObserver = new ResizeObserver(fitSideList);
+        sideObserver.observe(list);
+      }
+      window.removeEventListener('resize', fitSideList);
+      window.addEventListener('resize', fitSideList);
+      if (document.fonts) document.fonts.ready.then(fitSideList);
+    });
+  </script>
 </Base>
