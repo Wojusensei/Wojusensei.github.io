@@ -49,11 +49,17 @@ function setupBaFx() {
   };
   window.addEventListener('pointerdown', trigger, { passive: true });
   window.addEventListener('touchstart', trigger, { passive: true });
-  const ric = (window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-  }).requestIdleCallback;
-  if (ric) ric(() => { if (!baFxInit && !baFxLoading) loadBaFx(); }, { timeout: 4000 });
-  else setTimeout(() => { if (!baFxInit && !baFxLoading) loadBaFx(); }, 2500);
+  const scheduleIdle = () => {
+    const ric = (window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    }).requestIdleCallback;
+    if (ric) ric(() => { if (!baFxInit && !baFxLoading) loadBaFx(); }, { timeout: 4000 });
+    else setTimeout(() => { if (!baFxInit && !baFxLoading) loadBaFx(); }, 2500);
+  };
+  // 等页面 load 完再缓 1.5 秒空闲加载，避开首屏图片/字体和 SW 安装的带宽竞争
+  const startIdle = () => setTimeout(scheduleIdle, 1500);
+  if (document.readyState === 'complete') startIdle();
+  else window.addEventListener('load', startIdle, { once: true });
 }
 
 function start() {
