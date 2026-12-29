@@ -6,6 +6,7 @@ import ContributionRepoCard from '../components/ContributionRepoCard.astro';
 import ContributionTimeline from '../components/ContributionTimeline.astro';
 import { contributions, manualRepos } from '../data/contributions';
 import {
+  cacheContribLogos,
   fetchContribCalendar,
   fetchGhStats,
   fetchRepoOverviewStats,
@@ -25,6 +26,12 @@ const overviewNames = [
   ...contributions.manual.map((m) => m.repo),
 ];
 const overviewStats = await fetchRepoOverviewStats(overviewNames);
+// 组织头像本地缓存（失败时组件使用首字母兜底）
+const ownerLogos = await cacheContribLogos(
+  [...new Set(overviewNames.map((n) => n.split('/')[0] ?? ''))],
+);
+const logoFor = (repo: string): string | null =>
+  ownerLogos[repo.split('/')[0] ?? ''] ?? null;
 
 // PR 时间线只统计高星上游仓库的 PR，不包含普通仓库
 const timeline = buildTimeline(stats.upstreamRepos);
@@ -130,6 +137,7 @@ const repoCards = [
         prs: r.prs,
         overview: overviewStats[r.repo] ?? null,
         fallbackStars: r.stars,
+        logo: logoFor(r.repo),
       }),
     ),
   ...contributions.manual.map((m) =>
@@ -139,6 +147,7 @@ const repoCards = [
       noteEn: m.noteEn,
       overview: overviewStats[m.repo] ?? null,
       fallbackStars: upstreamStars[m.repo] ?? null,
+      logo: logoFor(m.repo),
       plugins: m.plugins.map((p) => ({
         repo: p,
         name: p.replace('nonebot-plugin-', ''),

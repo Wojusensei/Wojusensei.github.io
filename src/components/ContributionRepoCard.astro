@@ -7,13 +7,25 @@ import Icon from './Icon.astro';
 interface Props { data: ContribRepoCardView; }
 const { data: r } = Astro.props;
 const prsHref = `https://github.com/${r.repo}/pulls?q=author%3AWojusensei`;
+const showOwner = r.owner.toLowerCase() !== r.name.toLowerCase();
 const isManual = r.myPrs === 0 && r.plugins.length > 0;
 const mergedUnit = r.merged === 1 ? 'PR' : 'PRs';
 ---
 
 <article class="g-card contrib-repo-card">
   <div class="crc-head">
-    <h3><a href={r.url} target="_blank" rel="noopener">{r.name}</a></h3>
+    <div class="crc-title-wrap">
+      {r.logo ? (
+        <img class="crc-logo" src={r.logo} alt="" aria-hidden="true" width="26" height="26" loading="lazy" decoding="async" />
+      ) : (
+        <span class="crc-logo crc-logo-letter" aria-hidden="true">{r.owner.slice(0, 1).toUpperCase()}</span>
+      )}
+      <h3>
+        <a href={r.url} target="_blank" rel="noopener">
+          {showOwner && <><span class="crc-owner">{r.owner}</span><span class="crc-slash" aria-hidden="true">/</span></>}{r.name}
+        </a>
+      </h3>
+    </div>
     {(r.stars !== null || (r.forks !== null && r.forks > 0)) && (
       <div class="crc-badges">
         {r.stars !== null && (

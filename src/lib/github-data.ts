@@ -4,6 +4,8 @@
 // - 抓取失败时优雅降级（返回 null/空），构建不会失败，等待下一次定时构建自动恢复
 
 import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const API = 'https://api.github.com';
 const GRAPHQL = 'https://api.github.com/graphql';
@@ -479,6 +481,89 @@ export async function fetchRepoOverviewStats(
       languages,
     };
   });
+  return out;
+}
+
+// ---------- 贡献页：高星仓库所属组织的头像缓存（构建时落盘到本地） ----------
+
+function isImageBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 100) return false;
+  // PNG / JPEG / WebP
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) return true;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return true;
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) return true;
+  return false;
+}
+
+/**
+ * 抓取 GitHub 组织头像到 public/contrib-logos（并同步写入构建中的 dist），
+ * 页面只引用本地路径；下载失败沿用已有缓存，仍缺失时调用方使用首字母兜底。
+ */
+export async function cacheContribLogos(
+  owners: readonly string[],
+): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  const uniq = [...new Set(owners.map((o) => o.trim()).filter(Boolean))];
+  const publicDir = join(process.cwd(), 'public', 'contrib-logos');
+  const distDir = join(process.cwd(), 'dist', 'contrib-logos');
+  mkdirSync(publicDir, { recursive: true });
+
+  for (const owner of uniq) {
+    const safe = owner.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const file = `${safe}.png`;
+    const pubPath = join(publicDir, file);
+    const distPath = join(distDir, file);
+    const url = `https://github.com/${encodeURIComponent(owner)}.png?size=96`;
+    let bytes: Uint8Array | null = null;
+
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'woju-blog-build' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) {
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (isImageBytes(buf)) bytes = buf;
+      }
+    } catch {
+      /* 本机代理证书场景走 curl 兜底 */
+    }
+    if (!bytes) {
+      try {
+        const buf = execFileSync(
+          'curl',
+          ['-fsSL', '--max-time', '15', '-A', 'woju-blog-build', url],
+          { maxBuffer: 5 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+        );
+        const arr = new Uint8Array(buf);
+        if (isImageBytes(arr)) bytes = arr;
+      } catch {
+        /* 网络失败 */
+      }
+    }
+
+    if (bytes) {
+      writeFileSync(pubPath, bytes);
+      try {
+        mkdirSync(distDir, { recursive: true });
+        writeFileSync(distPath, bytes);
+      } catch {
+        /* dist 写入失败时仍可由 public 正常拷贝 */
+      }
+      out[owner] = `/contrib-logos/${file}`;
+    } else if (existsSync(pubPath)) {
+      out[owner] = `/contrib-logos/${file}`;
+      try {
+        mkdirSync(distDir, { recursive: true });
+        writeFileSync(distPath, readFileSync(pubPath));
+      } catch {
+        /* 忽略 */
+      }
+    } else {
+      out[owner] = null;
+    }
+  }
   return out;
 }
 

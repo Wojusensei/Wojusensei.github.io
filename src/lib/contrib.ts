@@ -96,7 +96,9 @@ export interface ContribPluginView {
 
 export interface ContribRepoCardView {
   repo: string;
+  owner: string;
   name: string;
+  logo: string | null;
   url: string;
   note: string;
   noteEn: string;
@@ -125,6 +127,7 @@ export function buildContribCard(input: {
   prs?: readonly PullRequest[];
   overview: RepoOverviewStats | null;
   fallbackStars: number | null;
+  logo?: string | null;
   plugins?: readonly ContribPluginView[];
 }): ContribRepoCardView {
   const prs = input.prs ?? [];
@@ -147,7 +150,9 @@ export function buildContribCard(input: {
 
   return {
     repo: input.repo,
+    owner: input.repo.split('/')[0] ?? input.repo,
     name: input.repo.split('/').pop() ?? input.repo,
+    logo: input.logo ?? null,
     url: `https://github.com/${input.repo}`,
     note: input.note,
     noteEn: input.noteEn,
