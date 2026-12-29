@@ -123,9 +123,13 @@ const contributorsTitle = data.contributors
         {data.contributors.length > 0 && (
           <span class="wc-contrib" title={contributorsTitle}>
             <span class="wc-avs" aria-hidden="true">
-              {data.contributors.map((c) => (
-                <span class={`wc-av ${c.className}`}>{c.initial}</span>
-              ))}
+              {data.contributors.map((c) =>
+                c.avatar ? (
+                  <img class="wc-av wc-av-img" src={c.avatar} alt="" aria-hidden="true" width="22" height="22" loading="lazy" decoding="async" />
+                ) : (
+                  <span class={`wc-av ${c.className}`}>{c.initial}</span>
+                ),
+              )}
             </span>
             <b>{data.contributorCount}</b> <span data-i18n="works.contributors">位贡献者</span>
           </span>

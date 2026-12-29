@@ -279,6 +279,10 @@ export async function fetchUpstreamStars(
 export interface RepoContributor {
   login: string;
   contributions: number;
+  /** GitHub 原始头像地址（只用于构建时下载缓存） */
+  avatarUrl?: string;
+  /** 本地缓存后的头像路径；下载失败为 null，前端用首字母兜底 */
+  avatar?: string | null;
 }
 
 export interface WorkRepoStats {
@@ -366,7 +370,7 @@ export async function fetchWorkRepoStats(
     const node = data?.[`r${indexByName.get(name)}`];
     if (!node) return [name, null] as const;
     const [contributorsRaw, weeksRaw] = await Promise.all([
-      ghJsonRetry<Array<{ login?: string; contributions?: number }>>(
+      ghJsonRetry<Array<{ login?: string; contributions?: number; avatar_url?: string }>>(
         `/repos/${USER}/${name}/contributors?per_page=100`,
         (v) => Array.isArray(v),
       ),
@@ -378,7 +382,11 @@ export async function fetchWorkRepoStats(
     const contributors: RepoContributor[] = Array.isArray(contributorsRaw)
       ? contributorsRaw
           .filter((c) => c && typeof c.login === 'string')
-          .map((c) => ({ login: c.login!, contributions: Number(c.contributions) || 0 }))
+          .map((c) => ({
+            login: c.login!,
+            contributions: Number(c.contributions) || 0,
+            avatarUrl: typeof c.avatar_url === 'string' ? c.avatar_url : undefined,
+          }))
       : [];
     const weeks = weeksRaw?.all
       ? weeksRaw.all.slice(-12).map((n) => Number(n) || 0)
@@ -410,6 +418,22 @@ export async function fetchWorkRepoStats(
     };
     return [name, stats] as const;
   });
+
+  // 贡献者头像本地缓存：只抓作品仓库出现的贡献者，供卡片头像展示；失败保留 null
+  const avatarRequests = new Map<string, string>();
+  for (const [, stats] of rows) {
+    for (const c of stats?.contributors ?? []) {
+      if (c.avatarUrl) avatarRequests.set(c.login, c.avatarUrl);
+    }
+  }
+  const avatarMap = await cacheContribAvatars(
+    [...avatarRequests].map(([login, avatarUrl]) => ({ login, avatarUrl })),
+  );
+  for (const [, stats] of rows) {
+    for (const c of stats?.contributors ?? []) {
+      c.avatar = avatarMap[c.login] ?? null;
+    }
+  }
 
   for (const [name, stats] of rows) out[name] = stats;
   return out;
@@ -495,6 +519,62 @@ function isImageBytes(bytes: Uint8Array): boolean {
   return false;
 }
 
+async function downloadImage(url: string): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'woju-blog-build' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15000),
+    });
+    if (res.ok) {
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (isImageBytes(buf)) return buf;
+    }
+  } catch {
+    /* 本机代理证书场景走 curl 兜底 */
+  }
+  try {
+    const buf = execFileSync(
+      'curl',
+      ['-fsSL', '--max-time', '15', '-A', 'woju-blog-build', url],
+      { maxBuffer: 5 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    const arr = new Uint8Array(buf);
+    if (isImageBytes(arr)) return arr;
+  } catch {
+    /* 网络失败 */
+  }
+  return null;
+}
+
+function storeCachedImage(subdir: string, file: string, bytes: Uint8Array | null): string | null {
+  const publicDir = join(process.cwd(), 'public', subdir);
+  const distDir = join(process.cwd(), 'dist', subdir);
+  const pubPath = join(publicDir, file);
+  const distPath = join(distDir, file);
+  mkdirSync(publicDir, { recursive: true });
+  if (bytes) {
+    writeFileSync(pubPath, bytes);
+    try {
+      mkdirSync(distDir, { recursive: true });
+      writeFileSync(distPath, bytes);
+    } catch {
+      /* dist 写入失败时仍可由 public 正常拷贝 */
+    }
+    return `/${subdir}/${file}`;
+  }
+  if (existsSync(pubPath)) {
+    try {
+      mkdirSync(distDir, { recursive: true });
+      writeFileSync(distPath, readFileSync(pubPath));
+    } catch {
+      /* 忽略 */
+    }
+    return `/${subdir}/${file}`;
+  }
+  return null;
+}
+
 /**
  * 抓取 GitHub 组织头像到 public/contrib-logos（并同步写入构建中的 dist），
  * 页面只引用本地路径；下载失败沿用已有缓存，仍缺失时调用方使用首字母兜底。
@@ -503,66 +583,44 @@ export async function cacheContribLogos(
   owners: readonly string[],
 ): Promise<Record<string, string | null>> {
   const out: Record<string, string | null> = {};
-  const uniq = [...new Set(owners.map((o) => o.trim()).filter(Boolean))];
-  const publicDir = join(process.cwd(), 'public', 'contrib-logos');
-  const distDir = join(process.cwd(), 'dist', 'contrib-logos');
-  mkdirSync(publicDir, { recursive: true });
-
-  for (const owner of uniq) {
+  for (const owner of [...new Set(owners.map((o) => o.trim()).filter(Boolean))]) {
     const safe = owner.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const file = `${safe}.png`;
-    const pubPath = join(publicDir, file);
-    const distPath = join(distDir, file);
     const url = `https://github.com/${encodeURIComponent(owner)}.png?size=96`;
-    let bytes: Uint8Array | null = null;
+    const bytes = await downloadImage(url);
+    out[owner] = storeCachedImage('contrib-logos', `${safe}.png`, bytes);
+  }
+  return out;
+}
 
-    try {
-      const res = await fetch(url, {
-        headers: { 'User-Agent': 'woju-blog-build' },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(15000),
-      });
-      if (res.ok) {
-        const buf = new Uint8Array(await res.arrayBuffer());
-        if (isImageBytes(buf)) bytes = buf;
-      }
-    } catch {
-      /* 本机代理证书场景走 curl 兜底 */
-    }
-    if (!bytes) {
-      try {
-        const buf = execFileSync(
-          'curl',
-          ['-fsSL', '--max-time', '15', '-A', 'woju-blog-build', url],
-          { maxBuffer: 5 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
-        );
-        const arr = new Uint8Array(buf);
-        if (isImageBytes(arr)) bytes = arr;
-      } catch {
-        /* 网络失败 */
-      }
-    }
+function withAvatarSize(url: string, size = 64): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set('s', String(size));
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
 
-    if (bytes) {
-      writeFileSync(pubPath, bytes);
-      try {
-        mkdirSync(distDir, { recursive: true });
-        writeFileSync(distPath, bytes);
-      } catch {
-        /* dist 写入失败时仍可由 public 正常拷贝 */
-      }
-      out[owner] = `/contrib-logos/${file}`;
-    } else if (existsSync(pubPath)) {
-      out[owner] = `/contrib-logos/${file}`;
-      try {
-        mkdirSync(distDir, { recursive: true });
-        writeFileSync(distPath, readFileSync(pubPath));
-      } catch {
-        /* 忽略 */
-      }
-    } else {
-      out[owner] = null;
-    }
+/**
+ * 抓取作品页贡献者头像到 public/contrib-avatars（同样落盘本地），
+ * key 为 GitHub login；失败时返回 null，卡片使用首字母兜底。
+ * 头像只用于 22px 小圆，请求 64px 版本即可，避免把 460px 大图拉进产物。
+ */
+export async function cacheContribAvatars(
+  entries: readonly { login: string; avatarUrl?: string | null }[],
+): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (!entry.login || seen.has(entry.login)) continue;
+    seen.add(entry.login);
+    const safe = entry.login.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const url = entry.avatarUrl?.trim()
+      ? withAvatarSize(entry.avatarUrl.trim(), 64)
+      : `https://github.com/${encodeURIComponent(entry.login)}.png?size=64`;
+    const bytes = await downloadImage(url);
+    out[entry.login] = storeCachedImage('contrib-avatars', `${safe}.png`, bytes);
   }
   return out;
 }

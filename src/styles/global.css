@@ -660,6 +660,7 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
   border: 1px solid rgba(255, 255, 255, 0.38);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
 }
+.wc-av-img { object-fit: cover; padding: 0; background: var(--code-bg); }
 .wc-av + .wc-av { margin-left: -7px; }
 .wc-av-1 { background: linear-gradient(135deg, #7c9bff, #b48cff); }
 .wc-av-2 { background: linear-gradient(135deg, #4fc3b7, #7fd1ff); }

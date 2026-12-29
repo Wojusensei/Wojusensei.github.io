@@ -18,6 +18,7 @@ export interface WorkContributorView {
   initial: string;
   className: string;
   contributions: number;
+  avatar: string | null;
 }
 
 export interface WorkReleaseView {
@@ -154,8 +155,11 @@ function mergeContributors(lists: RepoContributor[][]): RepoContributor[] {
     for (const c of list) {
       const key = c.login.toLowerCase();
       const cur = byLogin.get(key);
-      if (cur) cur.contributions += c.contributions;
-      else byLogin.set(key, { ...c });
+      if (cur) {
+        cur.contributions += c.contributions;
+        cur.avatar ??= c.avatar;
+        cur.avatarUrl ??= c.avatarUrl;
+      } else byLogin.set(key, { ...c });
     }
   }
   return [...byLogin.values()].sort((a, b) => b.contributions - a.contributions);
@@ -169,6 +173,7 @@ function contributorViews(list: RepoContributor[]): { top: WorkContributorView[]
       initial: c.login.replace(/\[bot\]$/i, '').charAt(0).toUpperCase() || '?',
       className: `wc-av-${(i % 3) + 1}`,
       contributions: c.contributions,
+      avatar: c.avatar ?? null,
     })),
     count: sorted.length,
   };

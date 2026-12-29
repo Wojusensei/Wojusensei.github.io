@@ -141,9 +141,13 @@ const prAllMerged =
         {c.contributors.length > 0 && (
           <span class="wc-contrib" title={contributorsTitle}>
             <span class="wc-avs" aria-hidden="true">
-              {c.contributors.map((p) => (
-                <span class={`wc-av ${p.className}`}>{p.initial}</span>
-              ))}
+              {c.contributors.map((p) =>
+                p.avatar ? (
+                  <img class="wc-av wc-av-img" src={p.avatar} alt="" aria-hidden="true" width="22" height="22" loading="lazy" decoding="async" />
+                ) : (
+                  <span class={`wc-av ${p.className}`}>{p.initial}</span>
+                ),
+              )}
             </span>
             <b>{c.contributorCount}</b> <span data-i18n="works.contributors">位贡献者</span>
           </span>
