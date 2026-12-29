@@ -23,7 +23,9 @@
   --radius: 18px;
   --nav-h: 64px;
   --wrap: 1080px;
-  --font: ui-sans-serif, system-ui, -apple-system, 'SF Pro Display', 'Noto Serif SC',
+  /* 思源宋体只声明了 CJK 字形范围，放在系统栈之前确保中文必用自托管字体；
+     拉丁字母与数字不在 Noto 字形的 unicode-range 内，继续落到系统无衬线栈 */
+  --font: 'Noto Serif SC', ui-sans-serif, system-ui, -apple-system, 'SF Pro Display',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
 }

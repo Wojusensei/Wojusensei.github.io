@@ -40,7 +40,7 @@ const all = files.filter((f) => {
 // ---- 字体分片：按站内实际文字挑选需要的 unicode-range 分片 ----
 async function pickFontSlices() {
   try {
-    const cssPath = join(dist, 'fonts', 'noto-serif-sc.css');
+    const cssPath = join(dist, 'fonts', 'noto-serif-sc-cjk.css');
     const css = await readFile(cssPath, 'utf8');
     const faces = [...css.matchAll(/src: url\(([^)]+)\)[^}]*unicode-range: ([^;]+);/g)].map((m) => ({
       url: m[1],

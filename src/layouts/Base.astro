@@ -25,8 +25,8 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- 星空底图在 CSS 里引用，preload 让它更早开始下载（首屏 LCP） -->
     <link rel="preload" as="image" href="/images/bg.webp" fetchpriority="high" />
-    <!-- 中文正文字体：思源宋体分片自托管（unicode-range 按需加载，英文不受影响） -->
-    <link rel="stylesheet" href="/fonts/noto-serif-sc.css" />
+    <!-- 中文正文字体：思源宋体分片自托管（unicode-range 只覆盖 CJK，字体栈排最前，英文不受影响） -->
+    <link rel="stylesheet" href="/fonts/noto-serif-sc-cjk.css" />
     <!-- 双皮肤：液态玻璃皮肤层（毛玻璃为默认，脚本按存储决定启用哪层） -->
     <link rel="stylesheet" href="/skins/liquid.css" data-skin-liquid />
     <script is:inline>
