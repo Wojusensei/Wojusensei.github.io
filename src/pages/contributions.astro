@@ -2,15 +2,45 @@
 // 贡献板块：数据全部在构建时抓取并烘焙进页面（每 6 小时定时重建 + push 触发 + 手动按钮）
 // 访客端零 GitHub 请求，与接口限流彻底无关
 import Base from '../layouts/Base.astro';
-import Icon from '../components/Icon.astro';
+import ContributionRepoCard from '../components/ContributionRepoCard.astro';
+import ContributionTimeline from '../components/ContributionTimeline.astro';
 import { contributions, manualRepos } from '../data/contributions';
-import { fetchGhStats, fetchUpstreamStars, fetchContribCalendar } from '../lib/github-data';
+import {
+  fetchContribCalendar,
+  fetchGhStats,
+  fetchRepoOverviewStats,
+  fetchUpstreamStars,
+} from '../lib/github-data';
+import { buildContribCard, buildTimeline, formatBytes } from '../lib/contrib';
 
 // 自动收录的上游仓库在 fetchGhStats 里按 star 门槛筛出，这里无需传入仓库列表
 const stats = await fetchGhStats();
 const upstreamStars = await fetchUpstreamStars(
   contributions.manual.map((m) => m.repo),
 );
+
+// 高星上游仓库与手动仓库的轻量概况（语言、仓库 star / fork / 提交等）
+const overviewNames = [
+  ...stats.upstreamRepos.map((r) => r.repo),
+  ...contributions.manual.map((m) => m.repo),
+];
+const overviewStats = await fetchRepoOverviewStats(overviewNames);
+
+// PR 时间线只统计高星上游仓库的 PR，不包含普通仓库
+const timeline = buildTimeline(stats.upstreamRepos);
+
+// 上游贡献分布：只列高星上游仓库，按 PR 数降序
+const upstreamBars = stats.upstreamRepos
+  .filter((r) => r.prs.length > 0)
+  .map((r) => ({
+    repo: r.repo,
+    prs: r.prs.length,
+    merged: r.prs.filter((p) => p.merged).length,
+  }))
+  .sort((a, b) => b.prs - a.prs || b.merged - a.merged);
+const maxUpstreamPrs = Math.max(1, ...upstreamBars.map((b) => b.prs));
+const totalUpstreamPrs = upstreamBars.reduce((s, b) => s + b.prs, 0);
+const totalUpstreamMerged = upstreamBars.reduce((s, b) => s + b.merged, 0);
 // GitHub 工作日志：当前年份贡献日历（构建时抓取，6 小时随定时构建刷新）
 const calYear = new Date().getFullYear();
 const calendar = await fetchContribCalendar(calYear);
@@ -60,8 +90,12 @@ const pieSlices = (() => {
   const langs = [...stats.languages].sort((a, b) => b.bytes - a.bytes);
   const total = langs.reduce((s, d) => s + d.bytes, 0) || 1;
   const shown = langs.slice(0, 11);
-  const restBytes = total - shown.reduce((s, d) => s + d.bytes, 0);
-  const data = restBytes > 0 ? [...shown, { name: '__others__', bytes: restBytes }] : [...shown];
+  const rest = langs.slice(11);
+  const restBytes = rest.reduce((s, d) => s + d.bytes, 0);
+  const data =
+    restBytes > 0
+      ? [...shown, { name: '__others__', bytes: restBytes, repos: 0 }]
+      : [...shown];
   let offset = 0;
   return data.map((d, i) => {
     // 微切片保底 2.5px 弧长：占比再小也在环上可见（track 垫底吸收累计偏移）
@@ -73,36 +107,46 @@ const pieSlices = (() => {
       offset,
       pct: ((d.bytes / total) * 100).toFixed(1),
       name: d.name,
+      repos: d.repos ?? 0,
       others: isOthers,
     };
     offset += len;
     return seg;
   });
 })();
+const otherLangKinds = Math.max(0, stats.languages.length - 11);
+const langTotalBytes = stats.languages.reduce((s, l) => s + l.bytes, 0);
 
-// 高星仓库：自动收录（star ≥ 门槛的提过 PR 的仓库）+ 手动维护的插件卡
-// 自动部分由构建时抓取，新增仓库无需改代码；手动部分见 contributions.ts 的 manual
-const repos = [
+// 高星仓库：自动收录（star ≥ 门槛、提过 PR 的仓库）+ 手动维护的插件卡
+// 卡片数据和 PR 列表都从构建时抓取结果生成；PR 统计只覆盖高星上游仓库
+const repoCards = [
   ...stats.upstreamRepos
     .filter((r) => !manualRepos.includes(r.repo))
-    .map((r) => ({
-      repo: r.repo,
-      ghUrl: `https://github.com/${r.repo}`,
-      stars: r.stars,
-      note: contributions.notes[r.repo]?.zh ?? '',
-      noteEn: contributions.notes[r.repo]?.en ?? '',
-      prs: r.prs,
-      plugins: null as readonly string[] | null,
-    })),
-  ...contributions.manual.map((m) => ({
-    repo: m.repo,
-    ghUrl: `https://github.com/${m.repo}`,
-    stars: upstreamStars[m.repo] ?? null,
-    note: m.note,
-    noteEn: m.noteEn,
-    prs: [] as { number: number; title: string; url: string; merged: boolean; state?: string }[],
-    plugins: m.plugins as readonly string[] | null,
-  })),
+    .map((r) =>
+      buildContribCard({
+        repo: r.repo,
+        note: contributions.notes[r.repo]?.zh ?? '',
+        noteEn: contributions.notes[r.repo]?.en ?? '',
+        prs: r.prs,
+        overview: overviewStats[r.repo] ?? null,
+        fallbackStars: r.stars,
+      }),
+    ),
+  ...contributions.manual.map((m) =>
+    buildContribCard({
+      repo: m.repo,
+      note: m.note,
+      noteEn: m.noteEn,
+      overview: overviewStats[m.repo] ?? null,
+      fallbackStars: upstreamStars[m.repo] ?? null,
+      plugins: m.plugins.map((p) => ({
+        repo: p,
+        name: p.replace('nonebot-plugin-', ''),
+        url: `https://github.com/${p}`,
+        stars: stats.ownStars[p] ?? null,
+      })),
+    }),
+  ),
 ];
 ---
 <Base active="contributions" title="贡献" desc="Wojusensei 对开源社区的贡献">
@@ -150,36 +194,91 @@ const repos = [
       <div class="g-card stat-tile"><span class="stat-num">{fmt(stats.reviews)}</span><span class="stat-label" data-i18n="contrib.reviews">代码审查次数</span></div>
     </div>
 
-    <div class="g-card pie-card" style="margin-top:18px">
-      {pieSlices.length > 0 && (
-        <svg class="pie-donut" viewBox="0 0 200 200" aria-hidden="true">
-          <!-- 轨道垫底：填满小切片之间的亚像素缝隙，避免背景透出形成暗色缺口 -->
-          <circle cx="100" cy="100" r={String(R)} fill="none" stroke="rgba(124, 134, 153, 0.45)" stroke-width="30" />
-          {pieSlices.map((d) => (
-            <circle
-              cx="100" cy="100" r={String(R)}
-              fill="none" stroke={d.color} stroke-width="30"
-              stroke-dasharray={`${d.len} ${CIRC - d.len}`}
-              stroke-dashoffset={String(-d.offset)}
-              transform="rotate(-90 100 100)"
-            />
-          ))}
-        </svg>
-      )}
-      <div class="pie-legend" style={`--legend-rows:${Math.ceil(pieSlices.length / 2)}`}>
-        {pieSlices.map((d) => (
-          <div class="pl-row">
-            <span class="pl-dot" style={`background:${d.color}`}></span>
-            {d.others
-              ? <span class="pl-name" data-i18n="contrib.others">其他</span>
-              : <span class="pl-name">{d.name}</span>}
-            <span class="pl-pct">{d.pct}%</span>
+    <div class="lang-src-grid">
+      <div class="g-card pie-card">
+        <div class="pie-head">
+          <h3 data-i18n="contrib.pieTitle">常用编程语言比例</h3>
+          <p class="section-desc" data-i18n="contrib.pieNote">按公开仓库的代码字节统计，数据在构建时抓取，每 6 小时自动刷新。</p>
+        </div>
+        <div class="pie-body">
+          {pieSlices.length > 0 && (
+            <div class="pie-donut-wrap">
+              <svg class="pie-donut" viewBox="0 0 200 200" aria-hidden="true">
+                <!-- 轨道垫底：填满小切片之间的亚像素缝隙，避免背景透出形成暗色缺口 -->
+                <circle cx="100" cy="100" r={String(R)} fill="none" stroke="rgba(124, 134, 153, 0.45)" stroke-width="30" />
+                {pieSlices.map((d) => (
+                  <circle
+                    cx="100" cy="100" r={String(R)}
+                    fill="none" stroke={d.color} stroke-width="30"
+                    stroke-dasharray={`${d.len} ${CIRC - d.len}`}
+                    stroke-dashoffset={String(-d.offset)}
+                    transform="rotate(-90 100 100)"
+                  />
+                ))}
+              </svg>
+              <div class="pie-center">
+                <b>{formatBytes(langTotalBytes)}</b>
+                <span data-lang-zh>{stats.languages.length} 种语言</span>
+                <span data-lang-en style="display:none">{stats.languages.length} languages</span>
+              </div>
+            </div>
+          )}
+          <div class="pie-legend" style={`--legend-rows:${Math.ceil(pieSlices.length / 2)}`}>
+            {pieSlices.map((d) => (
+              <div class="pl-row">
+                <span class="pl-dot" style={`background:${d.color}`}></span>
+                <div class="pl-info">
+                  <div class="pl-line">
+                    {d.others
+                      ? <span class="pl-name" data-i18n="contrib.others">其他</span>
+                      : <span class="pl-name">{d.name}</span>}
+                    <span class="pl-pct">{d.pct}%</span>
+                  </div>
+                  <span class="pl-sub">
+                    {d.others ? (
+                      <>
+                        <span data-lang-zh>其余 {otherLangKinds} 种</span>
+                        <span data-lang-en style="display:none">{otherLangKinds} more</span>
+                      </>
+                    ) : (
+                      <>
+                        <span data-lang-zh>{d.repos} 个仓库</span>
+                        <span data-lang-en style="display:none">{d.repos} repos</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
-      <div style="flex:1;min-width:160px">
-        <h3 style="margin:0 0 6px;font-size:1.05rem" data-i18n="contrib.pieTitle">常用编程语言比例</h3>
-        <p class="section-desc" style="font-size:.86rem" data-i18n="contrib.pieNote">按公开仓库的代码字节统计，数据在构建时抓取，每 6 小时自动刷新。</p>
+
+      <div class="g-card source-card">
+        <h3 data-i18n="contrib.upstreamDistTitle">上游贡献分布</h3>
+        <p class="source-desc">
+          <span data-lang-zh>仅统计高星上游仓库的 PR：共 {totalUpstreamPrs} 个 PR，{totalUpstreamMerged} 个已合并</span>
+          <span data-lang-en style="display:none">PRs in high-star upstream repos: {totalUpstreamPrs} PRs, {totalUpstreamMerged} merged</span>
+        </p>
+        <div class="source-list">
+          {upstreamBars.map((b) => (
+            <div class="source-row">
+              <div class="source-top">
+                <span class="source-name">{b.repo}</span>
+                <span class="source-count">
+                  <b>{b.prs} PR</b>
+                  <span class="source-merged">
+                    <span data-lang-zh>{b.merged} 已合并</span>
+                    <span data-lang-en style="display:none">{b.merged} merged</span>
+                  </span>
+                </span>
+              </div>
+              <div class="source-track">
+                <div class="source-fill" style={`width:${(b.prs / maxUpstreamPrs) * 100}%`}></div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
 
@@ -213,63 +312,40 @@ const repos = [
       </div>
     )}
 
+    <ContributionTimeline data={timeline} />
+
     <div class="section-head" style="margin:52px 0 14px">
       <h2 class="section-title" style="font-size:1.2rem" data-i18n="contrib.reposTitle">贡献过的高星仓库</h2>
     </div>
     <div class="contrib-grid">
-      {repos.map((r) => (
-        <div class="g-card contrib-card">
-          <div class="wc-head">
-            <h3><a href={r.ghUrl} target="_blank" rel="noopener" style="color:var(--text)">{r.repo.split('/')[1]}</a></h3>
-            <span class="stars-badge on">
-              <Icon name="star" /><span class="stars-num">{r.stars ?? '–'}</span>
-            </span>
-          </div>
-          {r.note && <p class="contrib-note" data-lang-zh>{r.note}</p>}
-          {r.noteEn && <p class="contrib-note" data-lang-en style="display:none">{r.noteEn}</p>}
-
-          {r.plugins ? (
-            <div style="margin-top:10px">
-              <h4 style="margin:0 0 6px;font-size:.9rem;color:var(--text-2)" data-i18n="contrib.pluginsTitle">旗下插件</h4>
-              <div class="plugin-list">
-                {r.plugins.map((p) => (
-                  <a class="plugin-row" href={`https://github.com/${p}`} target="_blank" rel="noopener">
-                    <span>{p.replace('nonebot-plugin-', '')}</span>
-                    <span class="stars-badge on">
-                      <Icon name="star" /><span class="stars-num">{stats.ownStars[p] ?? '–'}</span>
-                    </span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div style="margin-top:10px">
-              <h4 style="margin:0 0 6px;font-size:.9rem;color:var(--text-2)">PR</h4>
-              <ul class="pr-list">
-                {r.prs.map((pr) => (
-                  <li>
-                    <span class={`pr-badge ${pr.merged ? 'merged' : pr.state === 'closed' ? 'closed' : 'open'}`}>
-                      <span data-lang-zh>{pr.merged ? '已合并' : pr.state === 'closed' ? '未合并' : '待审'}</span>
-                      <span data-lang-en style={pr.merged || pr.state === 'closed' ? 'display:none' : ''}>
-                        {pr.merged ? 'merged' : pr.state === 'closed' ? 'closed' : 'open'}
-                      </span>
-                    </span>
-                    <a href={pr.url} target="_blank" rel="noopener">#{pr.number} {pr.title}</a>
-                  </li>
-                ))}
-                {r.prs.length === 0 && <li class="section-desc">–</li>}
-              </ul>
-            </div>
-          )}
-        </div>
+      {repoCards.map((card) => (
+        <ContributionRepoCard data={card} />
       ))}
     </div>
   </section>
 </Base>
 <script>
-  // 数据动画：统计数字滚动到位 + PR 合并率环形图描边生长
-  // 进入视口才触发；prefers-reduced-motion 直接显示最终值
-  let io: IntersectionObserver | null = null;
+// PR 时间线状态筛选：document 级事件委托，客户端导航后依然有效
+if (!(window as Window & { __tlBound?: boolean }).__tlBound) {
+  (window as Window & { __tlBound?: boolean }).__tlBound = true;
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-tl-filter]');
+    if (!btn) return;
+    const card = btn.closest<HTMLElement>('.tl-card');
+    if (!card) return;
+    card.querySelectorAll<HTMLButtonElement>('[data-tl-filter]').forEach((b) => {
+      b.classList.toggle('on', b === btn);
+    });
+    const filter = btn.dataset.tlFilter ?? 'all';
+    card.querySelectorAll<HTMLElement>('.tl-row').forEach((row) => {
+      row.hidden = filter !== 'all' && row.dataset.status !== filter;
+    });
+  });
+}
+
+// 数据动画：统计数字滚动到位 + PR 合并率环形图描边生长
+// 进入视口才触发；prefers-reduced-motion 直接显示最终值
+let io: IntersectionObserver | null = null;
 
   function animateStats() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

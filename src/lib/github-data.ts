@@ -58,6 +58,8 @@ export interface LangStat {
   name: string;
   bytes: number;
   others?: boolean;
+  /** 该语言涉及的公开仓库数量（仅总语言统计时会填） */
+  repos?: number;
 }
 
 export interface PullRequest {
@@ -67,6 +69,9 @@ export interface PullRequest {
   merged: boolean;
   /** PR 当前状态：open=待审，closed=已关闭（配合 merged=false 即被拒绝） */
   state?: 'open' | 'closed';
+  createdAt?: string;
+  closedAt?: string;
+  mergedAt?: string;
 }
 
 /** 自动收录的上游仓库：站长在其上提过 PR，且仓库 star 数达到门槛 */
@@ -145,15 +150,17 @@ async function loadGhStats(): Promise<GhStats> {
   // 语言占比：只统计公开的自有仓库（沿用旧口径），按各仓库 languages 字节求和（串行，避免瞬时并发）
   const langRepos = userRepos.filter((r) => !r.fork && isOwner(r) && !r.private);
   const langBytes: Record<string, number> = {};
+  const langRepoCount: Record<string, number> = {};
   for (const r of langRepos) {
     const langs = await gh<Record<string, number>>(`/repos/${r.full_name}/languages`);
     if (!langs) continue;
     for (const [name, bytes] of Object.entries(langs)) {
       langBytes[name] = (langBytes[name] ?? 0) + bytes;
+      if (bytes > 0) langRepoCount[name] = (langRepoCount[name] ?? 0) + 1;
     }
   }
   const languages: LangStat[] = Object.entries(langBytes)
-    .map(([name, bytes]) => ({ name, bytes }))
+    .map(([name, bytes]) => ({ name, bytes, repos: langRepoCount[name] ?? 0 }))
     .sort((a, b) => b.bytes - a.bytes);
 
   // 搜索类统计：串行 + 失败重试一次
@@ -216,6 +223,10 @@ async function fetchAllPrRefs(): Promise<{ repo: string; pr: PullRequest }[]> {
           url: i.html_url,
           merged: !!(i.pull_request?.merged_at),
           state: i.state === 'open' ? 'open' : 'closed',
+          createdAt: typeof i.created_at === 'string' ? i.created_at : undefined,
+          closedAt: typeof i.closed_at === 'string' ? i.closed_at : undefined,
+          mergedAt:
+            typeof i.pull_request?.merged_at === 'string' ? i.pull_request.merged_at : undefined,
         },
       });
     }
@@ -399,6 +410,75 @@ export async function fetchWorkRepoStats(
   });
 
   for (const [name, stats] of rows) out[name] = stats;
+  return out;
+}
+
+// ---------- 贡献页：上游仓库 / 手动仓库的轻量概览（不含 contributors / 活跃度） ----------
+
+export interface RepoOverviewStats {
+  stars: number;
+  forks: number;
+  commits: number | null;
+  releases: number | null;
+  latestRelease: { tag: string; date: string } | null;
+  pushedAt: string | null;
+  createdAt: string | null;
+  languages: LangStat[];
+}
+
+/**
+ * 一次 GraphQL 批量拉取多个 owner/name 仓库的概况与语言。
+ * 用于贡献页的高星仓库卡片和语言/来源板块，避免对大型上游仓库拉取 contributors。
+ */
+export async function fetchRepoOverviewStats(
+  fullNames: readonly string[],
+): Promise<Record<string, RepoOverviewStats | null>> {
+  const out: Record<string, RepoOverviewStats | null> = {};
+  for (const full of fullNames) out[full] = null;
+  const names = [...new Set(fullNames)].filter((n) => n.includes('/'));
+  if (!names.length) return out;
+
+  const fields = `
+    stargazerCount
+    forkCount
+    pushedAt
+    createdAt
+    releases { totalCount }
+    latestRelease { tagName publishedAt }
+    defaultBranchRef { target { ... on Commit { history { totalCount } } } }
+    languages(first: 50) { edges { size node { name } } }
+  `;
+  const aliases = names
+    .map((full, i) => {
+      const [owner, name] = full.split('/');
+      return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ${fields} }`;
+    })
+    .join('\n');
+  const data = await ghGraphQL<Record<string, any>>(`query {\n${aliases}\n}`, {});
+  names.forEach((full, i) => {
+    const node = data?.[`r${i}`];
+    if (!node) return;
+    const languages: LangStat[] = (node.languages?.edges ?? [])
+      .map((e: any) => ({ name: String(e?.node?.name ?? ''), bytes: Number(e?.size) || 0 }))
+      .filter((l: LangStat) => l.name && l.bytes > 0)
+      .sort((a: LangStat, b: LangStat) => b.bytes - a.bytes);
+    out[full] = {
+      stars: Number(node.stargazerCount) || 0,
+      forks: Number(node.forkCount) || 0,
+      commits:
+        typeof node.defaultBranchRef?.target?.history?.totalCount === 'number'
+          ? node.defaultBranchRef.target.history.totalCount
+          : null,
+      releases: typeof node.releases?.totalCount === 'number' ? node.releases.totalCount : null,
+      latestRelease:
+        node.latestRelease?.tagName && node.latestRelease?.publishedAt
+          ? { tag: String(node.latestRelease.tagName), date: String(node.latestRelease.publishedAt) }
+          : null,
+      pushedAt: typeof node.pushedAt === 'string' ? node.pushedAt : null,
+      createdAt: typeof node.createdAt === 'string' ? node.createdAt : null,
+      languages,
+    };
+  });
   return out;
 }
 

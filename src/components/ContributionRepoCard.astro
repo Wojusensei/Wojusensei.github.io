@@ -1,0 +1,171 @@
+---
+// 贡献页高星仓库卡片（方案三）：沿用作品页 A2 的玻璃卡片结构。
+// 普通上游仓库展示我的 PR 统计、合并率环和 PR 列表；手动维护仓库展示旗下插件清单。
+import type { ContribRepoCardView } from '../lib/contrib';
+import Icon from './Icon.astro';
+
+interface Props { data: ContribRepoCardView; }
+const { data: r } = Astro.props;
+const prsHref = `https://github.com/${r.repo}/pulls?q=author%3AWojusensei`;
+const isManual = r.myPrs === 0 && r.plugins.length > 0;
+const mergedUnit = r.merged === 1 ? 'PR' : 'PRs';
+---
+
+<article class="g-card contrib-repo-card">
+  <div class="crc-head">
+    <h3><a href={r.url} target="_blank" rel="noopener">{r.name}</a></h3>
+    {(r.stars !== null || (r.forks !== null && r.forks > 0)) && (
+      <div class="crc-badges">
+        {r.stars !== null && (
+          <span class="stars-badge on" title="GitHub stars">
+            <Icon name="star" /><span class="stars-num">{r.stars}</span>
+          </span>
+        )}
+        {r.forks !== null && r.forks > 0 && (
+          <span class="wc-fork-badge" title="GitHub forks">
+            <Icon name="fork" /><span>{r.forks}</span>
+          </span>
+        )}
+      </div>
+    )}
+  </div>
+
+  {isManual ? (
+    <div class="crc-status">
+      <i class="crc-dot" aria-hidden="true"></i>
+      <span data-lang-zh>旗下插件 {r.pluginCount} 个</span>
+      <span data-lang-en style="display:none">{r.pluginCount} plugins</span>
+      {r.pluginStarTotal !== null && (
+        <>
+          <span class="sep">·</span>
+          <span data-lang-zh>插件合计 {r.pluginStarTotal} star</span>
+          <span data-lang-en style="display:none">{r.pluginStarTotal} plugin stars</span>
+        </>
+      )}
+    </div>
+  ) : r.myPrs > 0 ? (
+    <div class="crc-status">
+      <i class="crc-dot" aria-hidden="true"></i>
+      <span data-lang-zh>已合并 {r.merged} 个 PR</span>
+      <span data-lang-en style="display:none">{r.merged} merged {mergedUnit}</span>
+      {r.open > 0 && (
+        <>
+          <span class="sep">·</span>
+          <span data-lang-zh>待审 {r.open} 个</span>
+          <span data-lang-en style="display:none">{r.open} open</span>
+        </>
+      )}
+      {r.latestPrDate && (
+        <>
+          <span class="sep">·</span>
+          <span class="date"><span data-i18n="contrib.lastPr">最近 PR</span> {r.latestPrDate}</span>
+        </>
+      )}
+    </div>
+  ) : null}
+
+  {r.note && <p class="crc-desc" data-lang-zh>{r.note}</p>}
+  {r.noteEn && <p class="crc-desc" data-lang-en style="display:none">{r.noteEn}</p>}
+
+  {r.languages.length > 0 && (
+    <div class="wc-lang">
+      <div class="wc-lang-bar" aria-hidden="true">
+        {r.languages.map((l) => (
+          <span style={`--w:${l.pct};background:${l.color}`}></span>
+        ))}
+      </div>
+      <div class="wc-lang-legend">
+        {r.languages.map((l) => (
+          <span>
+            <i style={`background:${l.color}`}></i>{l.name} <b>{l.pctText}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  )}
+
+  {isManual ? (
+    <div class="crc-split no-ring">
+      <div class="crc-metrics">
+        <div class="crc-m"><Icon name="repo" /><b>{r.pluginCount}</b><span data-i18n="contrib.pluginsTitle">旗下插件</span></div>
+        {r.pluginStarTotal !== null && (
+          <div class="crc-m"><Icon name="star" /><b>{r.pluginStarTotal}</b><span data-i18n="contrib.pluginStars">插件 Star</span></div>
+        )}
+        {r.stars !== null && (
+          <div class="crc-m"><Icon name="star" /><b>{r.stars}</b><span data-i18n="contrib.repoStars">仓库 Star</span></div>
+        )}
+        {r.forks !== null && (
+          <div class="crc-m"><Icon name="fork" /><b>{r.forks}</b><span data-i18n="contrib.repoForks">仓库 Fork</span></div>
+        )}
+        {r.commits !== null && (
+          <div class="crc-m"><Icon name="commit" /><b>{r.commits}</b><span data-i18n="contrib.repoCommits">仓库提交</span></div>
+        )}
+        {r.latestRelease && (
+          <div class="crc-m"><Icon name="release" /><b>{r.latestRelease.tag}</b><span data-i18n="contrib.latestVersion">最新版本</span></div>
+        )}
+      </div>
+    </div>
+  ) : r.myPrs > 0 ? (
+    <div class="crc-split no-ring">
+      <div class="crc-metrics">
+        <div class="crc-m"><Icon name="pr" /><b>{r.myPrs}</b><span data-i18n="contrib.myPrsLabel">我的 PR</span></div>
+        <div class="crc-m"><Icon name="merge" /><b>{r.merged}</b><span data-i18n="contrib.mergedTag">已合并</span></div>
+        <div class="crc-m"><Icon name="clock" /><b>{r.open}</b><span data-i18n="contrib.openTag">待审</span></div>
+        <div class="crc-m"><Icon name="issue" /><b>{r.closed}</b><span data-i18n="contrib.closedTag">未合并</span></div>
+        {r.stars !== null && (
+          <div class="crc-m"><Icon name="star" /><b>{r.stars}</b><span data-i18n="contrib.repoStars">仓库 Star</span></div>
+        )}
+        {r.commits !== null && (
+          <div class="crc-m"><Icon name="commit" /><b>{r.commits}</b><span data-i18n="contrib.repoCommits">仓库提交</span></div>
+        )}
+      </div>
+    </div>
+  ) : null}
+
+  {isManual ? (
+    <>
+      <div class="crc-pl-head">
+        <span><b data-i18n="contrib.pluginsTitle">旗下插件</b> {r.pluginCount}</span>
+        <span data-i18n="works.pluginHint">点插件名进入各自仓库</span>
+      </div>
+      <div class="crc-plugin-list">
+        {r.plugins.map((p) => (
+          <a class="crc-plugin" href={p.url} target="_blank" rel="noopener">
+            <span class="crc-plugin-name">{p.name}</span>
+            {p.stars !== null && (
+              <span class="crc-plugin-star" title="GitHub stars">
+                <Icon name="star" /><b>{p.stars}</b>
+              </span>
+            )}
+          </a>
+        ))}
+      </div>
+    </>
+  ) : r.myPrs > 0 ? (
+    <>
+      <div class="crc-pl-head">
+        <span><b data-i18n="contrib.myPrsLabel">我的 PR</b> {r.myPrs}</span>
+        <span data-i18n="contrib.prClickHint">点条目进入 PR</span>
+      </div>
+      <div class="crc-pr-list">
+        {r.prs.map((p) => (
+          <a class="crc-pr" href={p.url} target="_blank" rel="noopener">
+            <span class={`pr-badge ${p.status}`}>
+              <span data-i18n={p.status === 'merged' ? 'contrib.mergedTag' : p.status === 'open' ? 'contrib.openTag' : 'contrib.closedTag'}>
+                {p.status === 'merged' ? '已合并' : p.status === 'open' ? '待审' : '未合并'}
+              </span>
+            </span>
+            <span class="crc-pr-title">#{p.number} {p.title}</span>
+          </a>
+        ))}
+      </div>
+    </>
+  ) : null}
+
+  <div class="crc-foot">
+    <a href={r.url} target="_blank" rel="noopener" data-i18n="contrib.viewRepo">查看仓库 →</a>
+    {r.myPrs > 0 && (
+      <a href={prsHref} target="_blank" rel="noopener" data-i18n="contrib.myPrsLink">我的 PR →</a>
+    )}
+  </div>
+</article>

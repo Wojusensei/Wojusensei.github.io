@@ -100,10 +100,11 @@ function colorForLang(name: string): string {
 
 function formatPct(pct: number): string {
   if (pct >= 99.995) return '100%';
+  if (pct > 0 && pct < 0.01) return '<0.01%';
   return `${pct.toFixed(2)}%`;
 }
 
-function buildLanguages(entries: LangStat[]): WorkLangView[] {
+export function buildLanguages(entries: LangStat[]): WorkLangView[] {
   const total = entries.reduce((sum, l) => sum + l.bytes, 0);
   if (!total) return [];
   return entries.map((l) => {

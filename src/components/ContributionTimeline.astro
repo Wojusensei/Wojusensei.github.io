@@ -1,0 +1,82 @@
+---
+// 贡献页 PR 时间线（方案四）：只展示高星上游仓库的 PR。
+import type { TimelineView } from '../lib/contrib';
+
+interface Props { data: TimelineView; }
+const { data } = Astro.props;
+const labelKey = (s: string) =>
+  s === 'merged' ? 'contrib.mergedTag' : s === 'open' ? 'contrib.openTag' : 'contrib.closedTag';
+const labelText = (s: string) =>
+  s === 'merged' ? '已合并' : s === 'open' ? '待审' : '未合并';
+---
+
+{data.items.length > 0 && (
+  <>
+    <div class="section-head" style="margin:52px 0 14px">
+      <h2 class="section-title" style="font-size:1.2rem" data-i18n="contrib.timelineTitle">贡献轨迹</h2>
+    </div>
+    <div class="g-card tl-card">
+      <div class="tl-head">
+        <div class="tl-stats">
+          <span>
+            <b>{data.counts.all}</b>
+            <span data-lang-zh>个 PR</span><span data-lang-en style="display:none">PRs</span>
+          </span>
+          <span><b>{data.counts.merged}</b> <span data-i18n="contrib.mergedTag">已合并</span></span>
+          <span><b>{data.repoCount}</b> <span data-i18n="contrib.upstreamRepoUnit">个上游仓库</span></span>
+          {data.firstPrDate && (
+            <span><span data-i18n="contrib.firstPr">首次 PR</span> <b>{data.firstPrDate}</b></span>
+          )}
+        </div>
+      </div>
+
+      <div class="tl-filters" role="group" aria-label="Filter PRs by status">
+        <button class="tl-filter on" data-tl-filter="all">
+          <span data-i18n="contrib.tlAll">全部</span> {data.counts.all}
+        </button>
+        <button class="tl-filter" data-tl-filter="merged">
+          <span data-i18n="contrib.mergedTag">已合并</span> {data.counts.merged}
+        </button>
+        <button class="tl-filter" data-tl-filter="open">
+          <span data-i18n="contrib.openTag">待审</span> {data.counts.open}
+        </button>
+        <button class="tl-filter" data-tl-filter="closed">
+          <span data-i18n="contrib.closedTag">未合并</span> {data.counts.closed}
+        </button>
+      </div>
+
+      <div class="tl-list">
+        {data.items.map((item) => (
+          <div class="tl-row" data-status={item.status}>
+            <span class={`tl-dot ${item.status}`} aria-hidden="true"></span>
+            <a class="tl-main" href={item.url} target="_blank" rel="noopener">
+              <span class="tl-repo">{item.repo} · #{item.number}</span>
+              <span class="tl-title">{item.title}</span>
+            </a>
+            <span class="tl-side">
+              <span class={`pr-badge ${item.status}`}>
+                <span data-i18n={labelKey(item.status)}>{labelText(item.status)}</span>
+              </span>
+              <span class="tl-date">{item.date}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {(data.firstMerged || data.latestMerged) && (
+        <div class="tl-milestones">
+          {data.firstMerged && (
+            <span>
+              <b data-i18n="contrib.firstMerged">首次合并</b> {data.firstMerged.repo} #{data.firstMerged.number} · {data.firstMerged.date}
+            </span>
+          )}
+          {data.latestMerged && (
+            <span>
+              <b data-i18n="contrib.latestMerged">最近合并</b> {data.latestMerged.repo} #{data.latestMerged.number} · {data.latestMerged.date}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  </>
+)}
