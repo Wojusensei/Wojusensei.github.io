@@ -1312,7 +1312,9 @@ html.sort-dragging * {
   align-items: stretch;
   gap: 22px;
   padding: 56px 0 26px;
-  min-height: calc(72dvh - var(--nav-h));
+  /* 固定高度：最新文章列表超出时由 .side-list 裁剪，不再把整块 hero 撑高 */
+  height: calc(72dvh - var(--nav-h));
+  min-height: 454px;
 }
 .profile-card {
   flex: 1 1 62%;
@@ -1379,9 +1381,19 @@ html.sort-dragging * {
   flex-direction: column;
   gap: 4px;
   padding: 26px 28px;
+  min-height: 0;
 }
 .side-title { margin: 0 0 10px; font-size: 1.05rem; color: var(--text); }
+.side-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
 .side-post {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1406,8 +1418,9 @@ html.sort-dragging * {
   color: var(--link);
 }
 @media (max-width: 1020px) {
-  .home-hero { flex-direction: column; min-height: 0; padding: 44px 0 16px; }
+  .home-hero { flex-direction: column; height: auto; min-height: 0; padding: 44px 0 16px; }
   .side-card { flex: none; width: 100%; }
+  .side-list { flex: none; max-height: 368px; }
   .profile-card { flex: none; width: 100%; padding: 28px 26px; gap: 24px; flex-direction: column; text-align: center; }
   .pc-info { align-items: center; }
   .pc-stats, .pc-social { justify-content: center; }

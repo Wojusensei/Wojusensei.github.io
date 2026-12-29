@@ -64,12 +64,14 @@ const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
 
     <aside class="g-card side-card">
       <h3 class="side-title" data-i18n="home.latestTitle">最新文章</h3>
-      {allPosts.slice(0, 3).map((p) => (
-        <a class="side-post" href={`/blog/${p.id}/`}>
-          <span class="side-post-title">{p.data.title}</span>
-          <span class="side-post-date">{fmtDate(p.data.date)}</span>
-        </a>
-      ))}
+      <div class="side-list">
+        {allPosts.map((p) => (
+          <a class="side-post" href={`/blog/${p.id}/`}>
+            <span class="side-post-title">{p.data.title}</span>
+            <span class="side-post-date">{fmtDate(p.data.date)}</span>
+          </a>
+        ))}
+      </div>
       <a class="side-all" href="/blog/" data-i18n="home.allPosts">全部文章 →</a>
     </aside>
   </section>
