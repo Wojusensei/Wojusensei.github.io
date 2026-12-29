@@ -1,7 +1,7 @@
 // 贡献页视图模型：PR 时间线（仅高星上游仓库）与高星仓库卡片数据。
 
 import type { PullRequest, RepoOverviewStats, UpstreamRepo } from './github-data';
-import { buildLanguages, type WorkLangView } from './works';
+import { buildCompactLanguages, type WorkLangView } from './works';
 
 export type PrStatus = 'merged' | 'open' | 'closed';
 
@@ -156,7 +156,7 @@ export function buildContribCard(input: {
     commits: input.overview?.commits ?? null,
     releases: input.overview?.releases ?? null,
     latestRelease: input.overview?.latestRelease ?? null,
-    languages: buildLanguages(input.overview?.languages ?? []),
+    languages: buildCompactLanguages(input.overview?.languages ?? [], 6),
     myPrs: prItems.length,
     merged,
     open,

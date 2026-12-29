@@ -10,6 +10,7 @@ export interface WorkLangView {
   pct: number;
   pctText: string;
   color: string;
+  others?: boolean;
 }
 
 export interface WorkContributorView {
@@ -116,6 +117,25 @@ export function buildLanguages(entries: LangStat[]): WorkLangView[] {
       color: colorForLang(l.name),
     };
   });
+}
+
+/**
+ * 贡献页高星仓库语言太多时收缩展示：超过 max 项时取前 max-1 项 + 其他。
+ * 项目本身（作品页）仍用 buildLanguages 展示全部语言。
+ */
+export function buildCompactLanguages(entries: LangStat[], max = 6): WorkLangView[] {
+  const sorted = [...entries].sort((a, b) => b.bytes - a.bytes);
+  if (sorted.length <= max) return buildLanguages(sorted);
+  const top = sorted.slice(0, max - 1);
+  const restBytes = sorted.slice(max - 1).reduce((sum, l) => sum + l.bytes, 0);
+  const views = buildLanguages([...top, { name: '__others__', bytes: restBytes }]);
+  const last = views[views.length - 1];
+  if (last) {
+    last.name = 'others';
+    last.others = true;
+    last.color = '#9aa7bf';
+  }
+  return views;
 }
 
 function mergeLanguages(lists: LangStat[][]): LangStat[] {

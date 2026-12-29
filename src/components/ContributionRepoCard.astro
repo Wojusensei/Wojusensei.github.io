@@ -77,7 +77,8 @@ const mergedUnit = r.merged === 1 ? 'PR' : 'PRs';
       <div class="wc-lang-legend">
         {r.languages.map((l) => (
           <span>
-            <i style={`background:${l.color}`}></i>{l.name} <b>{l.pctText}</b>
+            <i style={`background:${l.color}`}></i>
+            {l.others ? <span data-i18n="contrib.others">其他</span> : l.name} <b>{l.pctText}</b>
           </span>
         ))}
       </div>

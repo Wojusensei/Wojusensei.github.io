@@ -1378,10 +1378,15 @@ html.sort-dragging * {
   .tl-title { white-space: normal; }
 }
 
-/* 高星仓库卡片（方案三） */
-.contrib-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+/* 高星仓库卡片（方案三）：沿用原来的两列瀑布流，按列紧密堆叠，避免参差行高留下空白 */
+.contrib-grid { column-count: 2; column-gap: 18px; }
+.contrib-grid > .contrib-repo-card {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  margin-bottom: 18px;
+}
 @media (max-width: 760px) {
-  .contrib-grid { grid-template-columns: minmax(0, 1fr); }
+  .contrib-grid { column-count: 1; }
 }
 .contrib-repo-card { display: flex; flex-direction: column; gap: 10px; color: var(--text); }
 .crc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
