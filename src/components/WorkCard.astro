@@ -1,32 +1,155 @@
 ---
-// 作品卡片：主体区域跳转 GitHub 仓库；有 homepage 的作品在底部多一个官网入口
-// star 数由构建时抓取并烘焙进页面
+// 普通仓库卡片：方案 A2。构建时统计由 works.astro 传入，页面不请求 GitHub。
+// 卡片主体（标题 / 简介 / 标签 / 统计）整块可点跳仓库；底部放 GitHub 与官网入口。
 import type { Work } from '../data/works';
+import type { WorkCardView } from '../lib/works';
 import { site } from '../data/site';
 import Icon from './Icon.astro';
 
-interface Props { work: Work; stars: number | null; }
-const { work, stars } = Astro.props;
+interface Props { work: Work; data: WorkCardView; }
+const { work, data } = Astro.props;
 const ghUrl = `${site.socials.github}/${work.repo}`;
+
+const metrics = [
+  { key: 'works.commits', label: '提交', icon: 'commit', value: data.commits, open: null as number | null },
+  { key: 'works.prs', label: 'PR', icon: 'pr', value: data.prs, open: null as number | null },
+  { key: 'works.merged', label: '已合并', icon: 'merge', value: data.mergedPrs, open: null as number | null },
+  { key: 'works.issues', label: 'Issue', icon: 'issue', value: data.issues, open: data.openIssues },
+  { key: 'works.releases', label: 'Release', icon: 'release', value: data.releases, open: null as number | null },
+  { key: 'works.forks', label: 'Fork', icon: 'fork', value: data.forks, open: null as number | null },
+].filter((m) => m.value !== null);
+
+const hasWeeks = !!data.weeks && data.weeks.length === 12;
+const weeksTitle = data.weeks ? `近 12 周每周提交数：${data.weeks.join(', ')}` : '';
+const barHeight = (v: number): string => {
+  if (!data.weeksMax || v === 0) return '3px';
+  return `${Math.max(4, Math.round((v / data.weeksMax) * 100))}%`;
+};
+const contributorsTitle = data.contributors
+  .map((c) => `${c.login} ${c.contributions}`)
+  .join(' · ');
 ---
-<div class="g-card work-card">
+
+<article class="g-card work-card work-repo">
   <a class="wc-main" href={ghUrl} target="_blank" rel="noopener">
     <div class="wc-head">
       <h3>{work.name}</h3>
-      {stars !== null && (
-        <span class="stars-badge on" title="GitHub stars">
-          <Icon name="star" /><span class="stars-num">{stars}</span>
-        </span>
+      {(data.stars !== null || (data.forks !== null && data.forks > 0)) && (
+        <div class="wc-badges">
+          {data.stars !== null && (
+            <span class="stars-badge on" title="GitHub stars">
+              <Icon name="star" /><span class="stars-num">{data.stars}</span>
+            </span>
+          )}
+          {data.forks !== null && data.forks > 0 && (
+            <span class="wc-fork-badge" title="GitHub forks">
+              <Icon name="fork" /><span>{data.forks}</span>
+            </span>
+          )}
+        </div>
       )}
     </div>
-    <p class="desc-zh" data-lang-zh>{work.desc}</p>
-    <p class="desc-en" data-lang-en style="display:none">{work.descEn}</p>
+
+    {data.updatedZh && (
+      <div class="wc-status">
+        <i class="wc-status-dot" aria-hidden="true"></i>
+        <span data-lang-zh>{data.updatedZh}</span>
+        <span data-lang-en style="display:none">{data.updatedEn}</span>
+        {data.pushedDate && (
+          <>
+            <span class="wc-status-sep">·</span>
+            <span class="wc-status-date" data-i18n="works.lastCommit">最近提交</span>
+            <span class="wc-status-date">{data.pushedDate}</span>
+          </>
+        )}
+      </div>
+    )}
+
+    <p class="wc-desc desc-zh" data-lang-zh>{work.desc}</p>
+    <p class="wc-desc desc-en" data-lang-en style="display:none">{work.descEn}</p>
     <div class="tags">{work.tags.map((t) => <span class="tag">{t}</span>)}</div>
+
+    {data.languages.length > 0 && (
+      <div class="wc-lang">
+        <div class="wc-lang-bar" aria-hidden="true">
+          {data.languages.map((l) => (
+            <span style={`--w:${l.pct};background:${l.color}`}></span>
+          ))}
+        </div>
+        <div class="wc-lang-legend">
+          {data.languages.map((l) => (
+            <span>
+              <i style={`background:${l.color}`}></i>{l.name} <b>{l.pctText}</b>
+            </span>
+          ))}
+        </div>
+      </div>
+    )}
+
+    {(metrics.length > 0 || hasWeeks) && (
+      <div class={`wc-split${hasWeeks ? '' : ' no-pulse'}`}>
+        {metrics.length > 0 && (
+          <div class={`wc-metrics${metrics.length === 2 ? ' cols-2' : ''}`}>
+            {metrics.map((m) => (
+              <div class="wc-metric">
+                <Icon name={m.icon} />
+                <b>{m.value}</b>
+                <span data-i18n={m.key}>{m.label}</span>
+                {m.open !== null && m.open > 0 && (
+                  <em>{m.open} <span data-i18n="works.open">打开</span></em>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {hasWeeks && (
+          <div class="wc-pulse" title={weeksTitle}>
+            <div class="wc-pulse-head">
+              <span data-i18n="works.weeks12">近 12 周提交</span>
+              <b>{data.weeksTotal}</b>
+            </div>
+            <div class="wc-spark" aria-hidden="true">
+              {data.weeks!.map((v) => (
+                <span class={!data.weeksMax || v === 0 ? 'zero' : ''} style={`height:${barHeight(v)}`}></span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )}
+
+    {(data.contributors.length > 0 || data.latestRelease || data.startedLabel) && (
+      <div class="wc-meta">
+        {data.contributors.length > 0 && (
+          <span class="wc-contrib" title={contributorsTitle}>
+            <span class="wc-avs" aria-hidden="true">
+              {data.contributors.map((c) => (
+                <span class={`wc-av ${c.className}`}>{c.initial}</span>
+              ))}
+            </span>
+            <b>{data.contributorCount}</b> <span data-i18n="works.contributors">位贡献者</span>
+          </span>
+        )}
+        {data.latestRelease ? (
+          <span class="wc-rel">
+            <Icon name="release" />
+            <span data-i18n="works.latestVersion">最新版本</span>
+            <b>{data.latestRelease.tag}</b>
+            <span>{data.latestRelease.date}</span>
+          </span>
+        ) : data.startedLabel ? (
+          <span class="wc-since">
+            <span data-i18n="works.since">始于</span> {data.startedLabel}
+          </span>
+        ) : null}
+      </div>
+    )}
   </a>
+
   <div class="wc-foot">
     <a class="go" href={ghUrl} target="_blank" rel="noopener" data-i18n="works.viewOnGithub">在 GitHub 查看 →</a>
     {work.homepage && (
       <a class="go" href={work.homepage} target="_blank" rel="noopener" data-i18n="works.visitSite">访问官网 →</a>
     )}
   </div>
-</div>
+</article>

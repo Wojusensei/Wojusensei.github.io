@@ -1,15 +1,32 @@
 ---
 import Base from '../layouts/Base.astro';
 import WorkCard from '../components/WorkCard.astro';
+import WorkCollectionCard from '../components/WorkCollectionCard.astro';
 import { works } from '../data/works';
-import { fetchGhStats } from '../lib/github-data';
+import { fetchGhStats, fetchWorkRepoStats } from '../lib/github-data';
+import { buildCollectionCard, buildRepoCard, workRepos } from '../lib/works';
 
-const stats = await fetchGhStats();
-const starsFor = (work: (typeof works)[number]): number | null => {
-  const repos = work.repos ?? [work.repo];
-  const total = repos.reduce((s, r) => s + (stats.ownStars[r] ?? 0), 0);
-  return total > 0 ? total : null;
-};
+// 构建时抓取全部作品仓库的统计并烘焙进页面；抓取失败时回落到旧卡片的星标展示
+const gh = await fetchGhStats();
+const repoNames = works.flatMap((w) => workRepos(w));
+const repoStats = await fetchWorkRepoStats(repoNames);
+
+const cards = works.map((work) => {
+  const fallbackTotal = workRepos(work).reduce((sum, r) => sum + (gh.ownStars[r] ?? 0), 0);
+  const fallbackStars = fallbackTotal > 0 ? fallbackTotal : null;
+  if (work.plugins?.length) {
+    return {
+      kind: 'collection' as const,
+      work,
+      data: buildCollectionCard(work, repoStats, fallbackStars),
+    };
+  }
+  return {
+    kind: 'repo' as const,
+    work,
+    data: buildRepoCard(work, repoStats[work.repo] ?? null, fallbackStars),
+  };
+});
 ---
 <Base active="works" title="作品" desc="Wojusensei 在 GitHub 上的开源项目">
   <section class="section wrap" style="margin-top:24px">
@@ -17,8 +34,12 @@ const starsFor = (work: (typeof works)[number]): number | null => {
       <h1 class="section-title" data-i18n="works.title">作品</h1>
       <p class="section-desc" data-i18n="works.subtitle">一些开源项目</p>
     </div>
-    <div class="grid cols-3">
-      {works.map((w) => <WorkCard work={w} stars={starsFor(w)} />)}
+    <div class="grid cols-2 works-grid">
+      {cards.map((card) =>
+        card.kind === 'collection'
+          ? <WorkCollectionCard work={card.work} data={card.data} />
+          : <WorkCard work={card.work} data={card.data} />,
+      )}
     </div>
   </section>
 </Base>

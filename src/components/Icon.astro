@@ -28,6 +28,20 @@ const icons: Record<string, string> = {
     '<path stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" d="m5 14.5 7-7 7 7"/>',
   sparkle:
     '<path fill="currentColor" d="M12 2.6c.5 3.9 2 5.4 5.9 5.9-3.9.5-5.4 2-5.9 5.9-.5-3.9-2-5.4-5.9-5.9 3.9-.5 5.4-2 5.9-5.9z"/><path fill="currentColor" d="M18.4 14.2c.3 2.2 1.1 3 3.3 3.3-2.2.3-3 1.1-3.3 3.3-.3-2.2-1.1-3-3.3-3.3 2.2-.3 3-1.1 3.3-3.3z"/>',
+  commit:
+    '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M1.5 12h6M16.5 12h6"/></g>',
+  pr:
+    '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M6 8v8M11 5.5h2.5a4.5 4.5 0 0 1 4.5 4.5v6"/></g>',
+  issue:
+    '<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></g>',
+  release:
+    '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 13.5 13.5 20.5a2 2 0 0 1-2.8 0L2 11.8V2h9.8l8.7 8.7a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4"/></g>',
+  fork:
+    '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M6 7.5v2.5a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7.5M12 13v3.5"/></g>',
+  merge:
+    '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M6 7.5v9M6 9c0 3 12 1 12 7.5"/></g>',
+  repo:
+    '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17.5H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 18.5V4.5A2.5 2.5 0 0 1 6.5 2"/></g>',
 };
 ---
 <svg viewBox="0 0 24 24" set:html={icons[name]} aria-hidden="true" />

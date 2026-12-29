@@ -1,7 +1,15 @@
 // 精选作品数据：描述取自各仓库 README / GitHub 简介，可随时修改补充
 // repo: GitHub 仓库名；repos: 多仓库聚合（如插件合集，star 数取总和）；
+// plugins: 合集作品的分仓库清单，每项带展示名与一句短说明，卡片里可分别点进仓库；
 // homepage: 有独立官网/在线版的作品才填，卡片底部会多一个入口
 // icon 已按无 emoji 要求移除
+export interface WorkPlugin {
+  repo: string;
+  name: string;
+  desc: string;
+  descEn: string;
+}
+
 export interface Work {
   repo: string;
   name: string;
@@ -9,6 +17,7 @@ export interface Work {
   descEn: string;
   tags: string[];
   repos?: string[];
+  plugins?: WorkPlugin[];
   homepage?: string;
   featured?: boolean;
 }
@@ -83,12 +92,37 @@ export const works: Work[] = [
     descEn:
       'A family of NoneBot2 plugins for QQ groups: group heat stats, chatter rankings, recall helper, bilibili query & download.',
     tags: ['Python', 'NoneBot2', 'QQ Bot'],
-    repos: [
-      'nonebot-plugin-group-heat',
-      'nonebot-plugin-group-historian',
-      'nonebot-plugin-helper-recall',
-      'nonebot-plugin-bili-query',
-      'nonebot-plugin-bilidownloader-woju',
+    plugins: [
+      {
+        repo: 'nonebot-plugin-group-heat',
+        name: 'group-heat',
+        desc: '群热度统计',
+        descEn: 'Group heat stats',
+      },
+      {
+        repo: 'nonebot-plugin-group-historian',
+        name: 'group-historian',
+        desc: '话痨榜',
+        descEn: 'Chatter ranking',
+      },
+      {
+        repo: 'nonebot-plugin-helper-recall',
+        name: 'helper-recall',
+        desc: '消息撤回',
+        descEn: 'Recall helper',
+      },
+      {
+        repo: 'nonebot-plugin-bili-query',
+        name: 'bili-query',
+        desc: 'B 站查询',
+        descEn: 'Bilibili query',
+      },
+      {
+        repo: 'nonebot-plugin-bilidownloader-woju',
+        name: 'bilidownloader',
+        desc: 'B 站下载',
+        descEn: 'Bilibili downloader',
+      },
     ],
   },
 ];

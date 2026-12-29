@@ -261,6 +261,147 @@ export async function fetchUpstreamStars(
   return out;
 }
 
+// ---------- 作品页：单仓库 / 合集仓库的构建时统计（Array 零访客请求） ----------
+
+export interface RepoContributor {
+  login: string;
+  contributions: number;
+}
+
+export interface WorkRepoStats {
+  stars: number;
+  forks: number;
+  commits: number | null;
+  prs: number | null;
+  mergedPrs: number | null;
+  issues: number | null;
+  openIssues: number | null;
+  releases: number | null;
+  latestRelease: { tag: string; date: string } | null;
+  pushedAt: string | null;
+  createdAt: string | null;
+  languages: LangStat[];
+  contributors: RepoContributor[];
+  /** 最近 12 周每周提交数；接口失败时为 null，卡片隐藏提交脉冲 */
+  weeks: number[] | null;
+}
+
+async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let idx = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (idx < items.length) {
+        const i = idx++;
+        out[i] = await fn(items[i]!);
+      }
+    }),
+  );
+  return out;
+}
+
+// GitHub 部分 REST 统计接口首次请求返回 202（后台计算中），稍等重试并校验返回形状
+async function ghJsonRetry<T>(
+  path: string,
+  valid: (v: unknown) => boolean,
+  attempts = 3,
+): Promise<T | null> {
+  for (let i = 0; i < attempts; i++) {
+    const r = await gh<unknown>(path);
+    if (r !== null && valid(r)) return r as T;
+    if (i < attempts - 1) await delay(900);
+  }
+  return null;
+}
+
+/**
+ * 批量抓取作品仓库的完整统计。一次 GraphQL 查询拿仓库本体数据与语言，
+ * 再并发补 contributors 与最近 12 周 participation；单个仓库失败不影响其他仓库。
+ */
+export async function fetchWorkRepoStats(
+  repoNames: readonly string[],
+): Promise<Record<string, WorkRepoStats | null>> {
+  const names = [...new Set(repoNames)];
+  const out: Record<string, WorkRepoStats | null> = {};
+  if (!names.length) return out;
+
+  const fields = `
+    stargazerCount
+    forkCount
+    pushedAt
+    createdAt
+    releases { totalCount }
+    latestRelease { tagName publishedAt }
+    issues { totalCount }
+    openIssues: issues(states: OPEN) { totalCount }
+    pullRequests { totalCount }
+    mergedPrs: pullRequests(states: MERGED) { totalCount }
+    languages(first: 50) { edges { size node { name } } }
+    defaultBranchRef { target { ... on Commit { history { totalCount } } } }
+  `;
+  const aliases = names
+    .map((name, i) => `r${i}: repository(owner: ${JSON.stringify(USER)}, name: ${JSON.stringify(name)}) { ${fields} }`)
+    .join('\n');
+  const data = await ghGraphQL<Record<string, any>>(`query {\n${aliases}\n}`, {});
+  const indexByName = new Map(names.map((name, i) => [name, i]));
+
+  const rows = await mapLimit(names, 4, async (name) => {
+    const node = data?.[`r${indexByName.get(name)}`];
+    if (!node) return [name, null] as const;
+    const [contributorsRaw, weeksRaw] = await Promise.all([
+      ghJsonRetry<Array<{ login?: string; contributions?: number }>>(
+        `/repos/${USER}/${name}/contributors?per_page=100`,
+        (v) => Array.isArray(v),
+      ),
+      ghJsonRetry<{ all?: number[] }>(
+        `/repos/${USER}/${name}/stats/participation`,
+        (v) => !!v && typeof v === 'object' && Array.isArray((v as { all?: unknown }).all),
+      ),
+    ]);
+    const contributors: RepoContributor[] = Array.isArray(contributorsRaw)
+      ? contributorsRaw
+          .filter((c) => c && typeof c.login === 'string')
+          .map((c) => ({ login: c.login!, contributions: Number(c.contributions) || 0 }))
+      : [];
+    const weeks = weeksRaw?.all
+      ? weeksRaw.all.slice(-12).map((n) => Number(n) || 0)
+      : null;
+    const languages: LangStat[] = (node.languages?.edges ?? [])
+      .map((e: any) => ({ name: String(e?.node?.name ?? ''), bytes: Number(e?.size) || 0 }))
+      .filter((l: LangStat) => l.name && l.bytes > 0)
+      .sort((a: LangStat, b: LangStat) => b.bytes - a.bytes);
+
+    const num = (v: unknown) => (typeof v === 'number' ? v : null);
+    const stats: WorkRepoStats = {
+      stars: Number(node.stargazerCount) || 0,
+      forks: Number(node.forkCount) || 0,
+      commits: num(node.defaultBranchRef?.target?.history?.totalCount),
+      prs: num(node.pullRequests?.totalCount),
+      mergedPrs: num(node.mergedPrs?.totalCount),
+      issues: num(node.issues?.totalCount),
+      openIssues: num(node.openIssues?.totalCount),
+      releases: num(node.releases?.totalCount),
+      latestRelease:
+        node.latestRelease?.tagName && node.latestRelease?.publishedAt
+          ? { tag: String(node.latestRelease.tagName), date: String(node.latestRelease.publishedAt) }
+          : null,
+      pushedAt: typeof node.pushedAt === 'string' ? node.pushedAt : null,
+      createdAt: typeof node.createdAt === 'string' ? node.createdAt : null,
+      languages,
+      contributors,
+      weeks,
+    };
+    return [name, stats] as const;
+  });
+
+  for (const [name, stats] of rows) out[name] = stats;
+  return out;
+}
+
 // ---------- GitHub 贡献日历（绿色格子工作日志，仅当年） ----------
 
 export interface ContribDay {

@@ -1,0 +1,164 @@
+---
+// 多仓库合集卡片（NoneBot 插件系列）：方案 NB-A。
+// 合集统计在构建时聚合；插件行各自链接到独立仓库，因此卡片主体不再包成一个大链接。
+import type { Work } from '../data/works';
+import type { WorkCollectionView } from '../lib/works';
+import { site } from '../data/site';
+import Icon from './Icon.astro';
+
+interface Props { work: Work; data: WorkCollectionView; }
+const { work, data } = Astro.props;
+const ghUrl = `${site.socials.github}/${work.repo}`;
+const c = data.card;
+const contributorsTitle = c.contributors
+  .map((p) => `${p.login} ${p.contributions}`)
+  .join(' · ');
+const prAllMerged =
+  c.prs !== null && c.mergedPrs !== null && c.prs > 0 && c.mergedPrs === c.prs;
+---
+
+<article class="g-card work-card work-collection">
+  <div class="wc-main">
+    <div class="wc-head">
+      <h3>{work.name}</h3>
+      {(data.pluginCount > 0 || c.stars !== null) && (
+        <div class="wc-badges">
+          {data.pluginCount > 0 && (
+            <span class="wc-pill">
+              <Icon name="repo" />
+              <b>{data.pluginCount}</b> <span data-i18n="works.repos">个仓库</span>
+            </span>
+          )}
+          {c.stars !== null && (
+            <span class="stars-badge on" title="GitHub stars">
+              <Icon name="star" /><span class="stars-num">{c.stars}</span>
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+
+    {c.updatedZh && (
+      <div class="wc-status">
+        <i class="wc-status-dot" aria-hidden="true"></i>
+        <span data-lang-zh>{c.updatedZh}</span>
+        <span data-lang-en style="display:none">{c.updatedEn}</span>
+        {c.pushedDate && (
+          <>
+            <span class="wc-status-sep">·</span>
+            <span class="wc-status-date" data-i18n="works.lastCommit">最近提交</span>
+            <span class="wc-status-date">{c.pushedDate}</span>
+          </>
+        )}
+      </div>
+    )}
+
+    <p class="wc-desc desc-zh" data-lang-zh>{work.desc}</p>
+    <p class="wc-desc desc-en" data-lang-en style="display:none">{work.descEn}</p>
+    <div class="tags">{work.tags.map((t) => <span class="tag">{t}</span>)}</div>
+
+    {c.languages.length > 0 && (
+      <div class="wc-lang">
+        <div class="wc-lang-bar" aria-hidden="true">
+          {c.languages.map((l) => (
+            <span style={`--w:${l.pct};background:${l.color}`}></span>
+          ))}
+        </div>
+        <div class="wc-lang-legend">
+          {c.languages.map((l) => (
+            <span>
+              <i style={`background:${l.color}`}></i>{l.name} <b>{l.pctText}</b>
+            </span>
+          ))}
+          {c.langSameCount !== null && (
+            <em>
+              <b>{c.langSameCount}</b> <span data-i18n="works.langSame">个仓库语言一致</span>
+            </em>
+          )}
+        </div>
+      </div>
+    )}
+
+    {data.plugins.length > 0 && (
+      <>
+        <div class="wc-pl-head">
+          <span><b data-i18n="works.includedPlugins">包含插件</b> {data.pluginCount}</span>
+          {c.commits !== null && (
+            <span>
+              <span data-lang-zh>共 {c.commits} 次提交</span>
+              <span data-lang-en style="display:none">{c.commits} commits total</span>
+            </span>
+          )}
+        </div>
+        <div class="wc-pl-list">
+          {data.plugins.map((p) => (
+            <a class="wc-pl-row" href={p.url} target="_blank" rel="noopener">
+              <span class="wc-pl-name">{p.name}</span>
+              <span class="wc-pl-desc">
+                <span data-lang-zh>{p.desc}</span>
+                <span data-lang-en style="display:none">{p.descEn}</span>
+              </span>
+              {p.stars !== null && (
+                <span class="wc-pl-stat" title="GitHub stars">
+                  <Icon name="star" /><b>{p.stars}</b>
+                </span>
+              )}
+              {p.commits !== null && (
+                <span class="wc-pl-stat">
+                  <b>{p.commits}</b> <span data-i18n="works.commits">提交</span>
+                </span>
+              )}
+            </a>
+          ))}
+        </div>
+      </>
+    )}
+
+    {(c.commits !== null || c.prs !== null || c.issues !== null) && (
+      <div class="wc-stats">
+        {c.commits !== null && (
+          <span><Icon name="commit" /><b>{c.commits}</b><span data-i18n="works.commits">提交</span></span>
+        )}
+        {c.prs !== null && (
+          <span>
+            <Icon name="pr" /><b>{c.prs}</b><span data-i18n="works.prs">PR</span>
+            {c.mergedPrs !== null && c.mergedPrs > 0 && (
+              <em>
+                {prAllMerged ? null : <b>{c.mergedPrs}</b>}{' '}
+                <span data-i18n="works.merged">已合并</span>
+              </em>
+            )}
+          </span>
+        )}
+        {c.issues !== null && (
+          <span><Icon name="issue" /><b>{c.issues}</b><span data-i18n="works.issues">Issue</span></span>
+        )}
+      </div>
+    )}
+
+    {(c.contributors.length > 0 || c.startedLabel) && (
+      <div class="wc-meta">
+        {c.contributors.length > 0 && (
+          <span class="wc-contrib" title={contributorsTitle}>
+            <span class="wc-avs" aria-hidden="true">
+              {c.contributors.map((p) => (
+                <span class={`wc-av ${p.className}`}>{p.initial}</span>
+              ))}
+            </span>
+            <b>{c.contributorCount}</b> <span data-i18n="works.contributors">位贡献者</span>
+          </span>
+        )}
+        {c.startedLabel && (
+          <span class="wc-since">
+            <span data-i18n="works.since">始于</span> {c.startedLabel}
+          </span>
+        )}
+      </div>
+    )}
+  </div>
+
+  <div class="wc-foot">
+    <a class="go" href={ghUrl} target="_blank" rel="noopener" data-i18n="works.viewOnGithub">在 GitHub 查看 →</a>
+    <span class="wc-hint" data-i18n="works.pluginHint">点插件名进入各自仓库</span>
+  </div>
+</article>
