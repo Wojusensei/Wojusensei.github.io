@@ -29,12 +29,12 @@ const cards = works.map((work) => {
 });
 ---
 <Base active="works" title="作品" desc="Wojusensei 在 GitHub 上的开源项目">
-  <section class="section wrap" style="margin-top:24px">
+  <section class="section wrap works-wrap" style="margin-top:24px">
     <div class="section-head">
       <h1 class="section-title" data-i18n="works.title">作品</h1>
       <p class="section-desc" data-i18n="works.subtitle">一些开源项目</p>
     </div>
-    <div class="grid cols-2 works-grid">
+    <div class="grid works-grid">
       {cards.map((card) =>
         card.kind === 'collection'
           ? <WorkCollectionCard work={card.work} data={card.data} />

@@ -514,7 +514,22 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
 }
 
 /* ---------- 作品卡片（A2 普通仓库 / NB-A 合集） ---------- */
-.works-grid { align-items: start; }
+.works-wrap { max-width: 1360px; }
+.works-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+/* 三列时卡片约 360-425px：统计与柱状图改为上下排，避免指标区被挤窄 */
+@media (min-width: 1161px) {
+  .works-grid .wc-split { grid-template-columns: 1fr; gap: 12px; }
+  .works-grid .wc-pulse {
+    padding-left: 0; padding-top: 10px; border-left: 0;
+    border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  }
+}
+@media (max-width: 1160px) {
+  .works-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 760px) {
   .works-grid { grid-template-columns: minmax(0, 1fr); }
 }
