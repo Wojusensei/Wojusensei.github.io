@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import ArticleReading from '../../components/ArticleReading.astro';
 import { getCollection, render } from 'astro:content';
 import { readingMinutes } from '../../lib/blog';
 import { site } from '../../data/site';
@@ -10,7 +11,7 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
 const minutes = readingMinutes(post.body);
 
 // 上一篇 / 下一篇（列表按日期倒序：idx-1 更新，idx+1 更早）
@@ -23,7 +24,8 @@ const older = sorted[idx + 1];
 const coverAbs = post.data.cover ?? '/images/cover-blog.webp';
 ---
 <Base active="blog" title={post.data.title} desc={post.data.description} ogImage={site.url + coverAbs}>
-  <article class="section wrap" style="margin-top:24px;max-width:960px">
+  <div class="read-progress" aria-hidden="true"><span class="read-progress-fill"></span></div>
+  <article class="section wrap post-article" style="margin-top:24px;max-width:960px">
     <a href="/blog/" data-i18n="blog.back">← 返回列表</a>
     <div class="post-cover-hero" transition:name={`post-cover-${post.id}`} aria-hidden="true">
       <img src={post.data.cover ?? '/images/cover-blog.webp'} width="1200" height="765" alt="" loading="eager" />
@@ -37,6 +39,7 @@ const coverAbs = post.data.cover ?? '/images/cover-blog.webp';
         <span data-lang-en style="display:none">~{minutes} min read</span>
       </div>
     </header>
+    <ArticleReading headings={headings} />
     <div class="g-card prose-card no-tilt" style="padding:40px clamp(22px,4.5vw,52px)">
       <div class="prose">
         <Content />
@@ -60,3 +63,7 @@ const coverAbs = post.data.cover ?? '/images/cover-blog.webp';
     )}
   </article>
 </Base>
+<script>
+  import { initReading } from '../../lib/reading';
+  document.addEventListener('astro:page-load', initReading);
+</script>
