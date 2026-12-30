@@ -117,11 +117,6 @@ export const dict = {
     older: '← 上一篇',
     newer: '下一篇 →',
     empty: '还没有文章，第一篇正在路上。',
-    toc: '目录',
-    tocSections: '节',
-    copyCode: '复制代码',
-    codeCopy: '复制',
-    codeCopied: '已复制',
   },
   about: {
     title: '关于我',
@@ -283,11 +278,6 @@ export const dict = {
       older: '← Older post',
       newer: 'Newer post →',
       empty: 'No posts yet — the first one is on its way.',
-      toc: 'Contents',
-      tocSections: 'sections',
-      copyCode: 'Copy code',
-      codeCopy: 'Copy',
-      codeCopied: 'Copied',
     },
     about: {
       title: 'About Me',
