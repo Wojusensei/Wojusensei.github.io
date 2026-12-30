@@ -15,7 +15,7 @@ const ogImageFinal = ogImage ?? `${site.url}/images/cover-blog.webp`;
 const fullTitle = title ? `${title} · ${site.name}` : site.name;
 ---
 <!doctype html>
-<html data-theme="light">
+<html data-theme="dark" data-skin="frosted">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -84,9 +84,7 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
         function applyTheme() {
           try {
             var t = localStorage.getItem('woju-theme');
-            if (t !== 'dark' && t !== 'light') {
-              t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            }
+            if (t !== 'dark' && t !== 'light') t = 'dark';
             document.documentElement.dataset.theme = t;
           } catch (e) {}
         }

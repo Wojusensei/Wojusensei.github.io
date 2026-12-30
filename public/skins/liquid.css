@@ -201,7 +201,7 @@ html .post-item { padding: 0; }
   }
   html[data-theme='light'] .nav-links.open { background: rgb(248 250 255 / 0.94); }
   /* 级联承重：液态的 section 纵向留白比毛玻璃窄屏档更大 */
-  html .section { margin: 52px 0; }
+  html .section { margin: 52px auto; }
 }
 
 /* ---------- 友链卡片 ---------- */

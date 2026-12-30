@@ -167,7 +167,7 @@ main {
   min-height: calc(100dvh - 80px);
 }
 
-.section { margin: 72px 0; }
+.section { margin: 72px auto; }
 .section-head { margin-bottom: 24px; }
 .section-title {
   font-size: clamp(1.5rem, 3.4vw, 2rem);
@@ -1213,7 +1213,7 @@ html.sort-dragging * {
   }
   html[data-skin='frosted'][data-theme='light'] .nav-links.open { background: rgb(250 248 253 / 0.94); }
   .menu-toggle { display: inline-flex !important; }
-  .section { margin: 52px 0; }
+  .section { margin: 52px auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
