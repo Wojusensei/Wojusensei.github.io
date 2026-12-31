@@ -53,8 +53,28 @@ import { site } from '../data/site';
     if (!img) return;
     const active = modal.querySelector<HTMLButtonElement>('[data-qr][aria-pressed="true"]');
     const target = src ?? active?.dataset.qr;
-    if (target && img.getAttribute('src') !== target) img.src = target;
+    if (!target) return;
+    const base = target.split('?')[0]!;
+    if (img.dataset.qrBase === base && img.complete && img.naturalWidth > 0) return;
+    img.dataset.qrBase = base;
+    img.dataset.qrRetried = '0';
+    img.src = base;
   }
+
+  // 图片加载失败时绕过缓存重试一次（防止旧的缓存响应把收款码永久卡成破图）
+  document.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target as HTMLImageElement | null;
+      if (!img || img.id !== 'donate-qr') return;
+      if (img.dataset.qrRetried === '1') return;
+      const base = img.dataset.qrBase;
+      if (!base) return;
+      img.dataset.qrRetried = '1';
+      img.src = `${base}?retry=${Date.now()}`;
+    },
+    true,
+  );
 
   document.addEventListener('click', (e) => {
     const el = e.target as HTMLElement;
