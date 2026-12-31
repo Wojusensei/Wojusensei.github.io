@@ -1728,6 +1728,13 @@ html body .toc-inline { padding: 14px 16px; }
 
 /* ---------- 页面切换衔接动画（Astro View Transitions） ---------- */
 /* Chromium 系（Edge/Chrome 走原生 View Transitions）：旧页快速淡出微上移，新页自下方轻轻浮入 */
+/* 切换文章时封面有独立命名快照，默认只有淡入；让它跟正文一起从下方渐入 */
+::view-transition-new(*) {
+  animation: woju-page-in 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+::view-transition-old(*) {
+  animation: woju-page-out 0.18s ease-in forwards;
+}
 ::view-transition-old(root) {
   animation: woju-page-out 0.18s ease-in forwards;
 }
@@ -1742,7 +1749,9 @@ html body .toc-inline { padding: 14px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
-  ::view-transition-new(root) { animation: none; }
+  ::view-transition-new(root),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none; }
 }
 
 /* ---------- 返回顶部玻璃按钮 ---------- */
