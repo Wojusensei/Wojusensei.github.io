@@ -1380,7 +1380,6 @@ html body .toc-inline { padding: 14px 16px; }
 }
 
 @media (max-width: 760px) {
-  .site-header { left: 12px; right: 12px; }
   .nav-links { display: none; }
   .nav-links.open {
     display: flex;
