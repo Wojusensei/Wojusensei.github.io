@@ -1,0 +1,259 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { readingMinutes } from '../../lib/blog';
+import { site } from '../../data/site';
+import { works } from '../../data/works';
+import { friends } from '../../data/friends';
+import { dict } from '../../i18n/ui';
+
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+const totalChars = posts.reduce((s, p) => s + (p.body ?? '').replace(/\s/g, '').length, 0);
+const words = totalChars >= 1000 ? (totalChars / 1000).toFixed(1) + 'k' : String(totalChars);
+const firstDate = posts.length
+  ? new Date(Math.min(...posts.map((p) => p.data.date.valueOf())))
+  : new Date();
+const uptimeDays = Math.max(1, Math.round((Date.now() - firstDate.valueOf()) / 86400000));
+
+const termData = {
+  user: 'woju',
+  host: 'wojusensei',
+  avatar: site.avatar,
+  siteUrl: site.url,
+  email: site.socials.email,
+  qq: site.socials.qq,
+  github: site.socials.github,
+  bilibili: site.socials.bilibili,
+  posts: posts.map((p) => ({
+    title: p.data.title,
+    desc: p.data.description,
+    date: p.data.date.toISOString().slice(0, 10),
+    tags: p.data.tags ?? [],
+    minutes: readingMinutes(p.body),
+    href: `/blog/${p.id}/`,
+  })),
+  works: works.map((w) => ({
+    name: w.name,
+    desc: w.desc,
+    descEn: w.descEn,
+    url: `${site.socials.github}/${w.repo}`,
+    homepage: w.homepage ?? null,
+    tags: w.tags,
+    repoCount: w.plugins?.length ?? w.repos?.length ?? 1,
+  })),
+  friends: friends.map((f) => ({ name: f.name, desc: f.desc, url: f.url })),
+  about: {
+    p1: dict.about.p1,
+    p1En: dict.en.about.p1,
+    intro: dict.hero.intro,
+    introEn: dict.en.hero.intro,
+    skills: [...dict.about.skills],
+  },
+  stats: {
+    posts: posts.length,
+    works: works.length,
+    friends: friends.length,
+    words,
+    uptimeDays,
+  },
+};
+
+const guide = [
+  {
+    titleZh: '导航',
+    titleEn: 'Navigation',
+    items: [
+      { cmd: 'ls', zh: '列出页面', en: 'List pages' },
+      { cmd: 'posts', zh: '列出文章', en: 'List posts' },
+      { cmd: 'open blog', zh: '打开博客页', en: 'Open the blog' },
+      { cmd: 'read 1', zh: '打开第一篇文章', en: 'Open the first post' },
+      { cmd: 'search fastfetch', zh: '搜索站内内容', en: 'Search the site' },
+    ],
+  },
+  {
+    titleZh: '内容',
+    titleEn: 'Content',
+    items: [
+      { cmd: 'cat about', zh: '关于我', en: 'About me' },
+      { cmd: 'cat works', zh: '作品列表', en: 'Works list' },
+      { cmd: 'cat friends', zh: '友链', en: 'Friends' },
+      { cmd: 'cat contact', zh: '联系方式', en: 'Contact' },
+      { cmd: 'stats', zh: '站点统计', en: 'Site stats' },
+      { cmd: 'fastfetch', zh: '系统信息', en: 'System info' },
+    ],
+  },
+  {
+    titleZh: '操作',
+    titleEn: 'Actions',
+    items: [
+      { cmd: 'theme light', zh: '切换亮色', en: 'Switch to light' },
+      { cmd: 'skin liquid', zh: '切换液态玻璃（刷新）', en: 'Switch to liquid glass (reloads)' },
+      { cmd: 'lang en', zh: '切换英文', en: 'Switch to English', only: 'zh' },
+      { cmd: 'lang cn', zh: '切换中文', en: 'Switch to Chinese', only: 'en' },
+      { cmd: 'copy email', zh: '复制邮箱', en: 'Copy email' },
+      { cmd: 'history', zh: '命令历史', en: 'Command history' },
+      { cmd: 'clear', zh: '清屏', en: 'Clear screen' },
+    ],
+  },
+];
+---
+<Base active="terminal" title="终端" desc="Wojusensei 的博客终端">
+  <section class="section wrap terminal-wrap" style="margin-top:24px">
+    <div class="section-head">
+      <h1 class="section-title term-heading">
+        <span class="term-glyph" aria-hidden="true">&gt;_</span>
+        <span data-i18n="terminal.title">终端</span>
+      </h1>
+    </div>
+
+    <div class="terminal-layout">
+      <div class="terminal-main">
+        <div class="g-card term" id="term">
+          <div class="term-bar" aria-hidden="true">
+            <span class="term-dots"><i></i><i></i><i></i></span>
+            <span class="term-title">woju@wojusensei: ~</span>
+            <span class="term-badge">zsh</span>
+          </div>
+          <div class="term-body" id="term-body">
+            <div class="term-output" id="term-output" role="log" aria-live="polite"></div>
+            <form class="term-form" id="term-form" autocomplete="off">
+              <label class="term-prompt" for="term-input">
+                <span class="tp-user">woju@wojusensei</span><span class="tp-sep">:</span><span class="tp-path">~</span><span class="tp-dollar">$</span>
+              </label>
+              <div class="term-input-wrap">
+                <input
+                  class="term-input"
+                  id="term-input"
+                  type="text"
+                  name="cmd"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  enterkeyhint="send"
+                  placeholder="输入命令，回车执行…"
+                  aria-label="终端命令输入"
+                />
+                <span class="term-mirror" id="term-mirror" aria-hidden="true"></span>
+                <span class="term-caret" id="term-caret" aria-hidden="true"></span>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="term-quick-row">
+          <span class="term-quick-label" data-i18n="terminal.quickLabel">快捷命令</span>
+          <div class="term-quick" aria-label="快捷命令" data-i18n-attr="aria-label:terminal.quickLabel">
+            <button type="button" class="term-chip" data-cmd="help">help</button>
+            <button type="button" class="term-chip" data-cmd="ls">ls</button>
+            <button type="button" class="term-chip" data-cmd="posts">posts</button>
+            <button type="button" class="term-chip" data-cmd="open blog">open blog</button>
+            <button type="button" class="term-chip" data-cmd="fastfetch">fastfetch</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="term-side" aria-label="页面状态" data-i18n-attr="aria-label:terminal.status">
+        <section class="g-card term-widget">
+          <div class="tw-head">
+            <span>PAGE STATUS</span>
+            <span class="tw-live" id="tw-clock">--:--:--</span>
+          </div>
+          <div class="tw-big">
+            <span class="tw-label" data-i18n="terminal.uptime">运行时长</span>
+            <b id="tw-uptime">00:00:00</b>
+          </div>
+          <div>
+            <div class="tw-row">
+              <span data-i18n="terminal.memory">内存占用</span>
+              <b id="tw-mem">—</b>
+            </div>
+            <div class="tw-bar" aria-hidden="true"><span id="tw-mem-bar"></span></div>
+            <div class="tw-spark" aria-hidden="true">
+              <svg viewBox="0 0 120 28" preserveAspectRatio="none"><polyline id="tw-mem-spark" points="" /></svg>
+            </div>
+          </div>
+          <div class="tw-grid">
+            <div class="tw-cell"><span data-i18n="terminal.loadTime">加载耗时</span><b id="tw-load">—</b></div>
+            <div class="tw-cell"><span data-i18n="terminal.resourceSize">资源大小</span><b id="tw-size">—</b></div>
+          </div>
+        </section>
+
+        <section class="g-card term-widget">
+          <div class="tw-head">
+            <span>NETWORK</span>
+            <span class="tw-live">
+              <i class="tw-dot" id="tw-online-dot" aria-hidden="true"></i>
+              <span id="tw-online-zh" data-lang-zh>在线</span>
+              <span id="tw-online-en" data-lang-en style="display:none">ONLINE</span>
+            </span>
+          </div>
+          <div class="tw-rows">
+            <div class="tw-row"><span data-i18n="terminal.netType">类型</span><b id="tw-net-type">—</b></div>
+            <div class="tw-row"><span data-i18n="terminal.downlink">下行</span><b id="tw-net-down">—</b></div>
+            <div class="tw-row"><span data-i18n="terminal.latency">延迟</span><b id="tw-net-rtt">—</b></div>
+            <div class="tw-row"><span data-i18n="terminal.saveData">省流量</span><b id="tw-net-save">—</b></div>
+          </div>
+        </section>
+
+        <section class="g-card term-widget">
+          <div class="tw-head"><span>DEVICE</span><span class="tw-live">LOCAL</span></div>
+          <div class="tw-rows">
+            <div class="tw-row"><span data-i18n="terminal.viewport">视口</span><b id="tw-viewport">—</b></div>
+            <div class="tw-row"><span data-i18n="terminal.timezone">时区</span><b id="tw-timezone">—</b></div>
+            <div class="tw-row"><span data-i18n="terminal.input">输入方式</span><b id="tw-input">—</b></div>
+            <div class="tw-row"><span data-i18n="terminal.battery">电量</span><b id="tw-battery">—</b></div>
+            <div class="tw-row"><span data-i18n="terminal.storage">本地存储</span><b id="tw-storage">—</b></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="g-card term-guide" aria-label="功能说明">
+      <div class="tw-head">
+        <span>COMMANDS</span>
+        <span class="tw-live">
+          <span data-lang-zh>功能说明 · 点击示例直接执行</span>
+          <span data-lang-en style="display:none">Click an example to run it</span>
+        </span>
+      </div>
+      <div class="term-guide-grid">
+        {guide.map((g) => (
+          <div class="tg-col">
+            <h3 class="tg-title">
+              <span data-lang-zh>{g.titleZh}</span>
+              <span data-lang-en style="display:none">{g.titleEn}</span>
+            </h3>
+            {g.items.map((it) =>
+              it.only === 'zh' ? (
+                <button type="button" class="tg-row" data-cmd={it.cmd} data-lang-zh>
+                  <code>{it.cmd}</code>
+                  <span>{it.zh}</span>
+                </button>
+              ) : it.only === 'en' ? (
+                <button type="button" class="tg-row" data-cmd={it.cmd} data-lang-en style="display:none">
+                  <code>{it.cmd}</code>
+                  <span>{it.en}</span>
+                </button>
+              ) : (
+                <button type="button" class="tg-row" data-cmd={it.cmd}>
+                  <code>{it.cmd}</code>
+                  <span data-lang-zh>{it.zh}</span>
+                  <span data-lang-en style="display:none">{it.en}</span>
+                </button>
+              ),
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <script type="application/json" id="term-data" set:html={JSON.stringify(termData)} />
+  </section>
+</Base>
+<script>
+  import { initTerminal } from '../../lib/terminal';
+  document.addEventListener('astro:page-load', initTerminal);
+</script>
