@@ -49,17 +49,23 @@ html[data-theme='dark'] {
 }
 
 html[data-theme='light'] {
-  /* 亮色档可读性：白玻璃上的文字转深色（黑字），链接用深蓝保证对比度 */
+  /* 亮色档：星空图先罩一层均匀浅雾，再叠低白度厚壁玻璃；文字用独立墨色，不依赖背景明暗 */
   color-scheme: light;
-  --text: rgba(22, 24, 38, 0.96);
-  --text-2: rgba(22, 24, 38, 0.78);
-  --text-3: rgba(22, 24, 38, 0.58);
-  --link: #3d56c4;
-}
-html[data-theme='light'] a:hover { color: #6a7ce0; }
-/* 大标题渐变字起点跟随主题：亮色下从近墨起步，避免白起始段在亮背景里消失 */
-html[data-theme='light'] .hero-name {
-  background-image: linear-gradient(120deg, #1c1e30 30%, #4c5fd0 70%, #7a5fd0);
+  --text: #221c34;
+  --text-2: rgba(34, 28, 52, 0.82);
+  --text-3: rgba(34, 28, 52, 0.68);
+  --accent: #6456d4;
+  --accent-2: #3a82c4;
+  --link: #4a48b6;
+  --glass-bg: rgba(255, 253, 255, 0.30);
+  --glass-bg-strong: rgba(255, 253, 255, 0.46);
+  --glass-border: rgba(255, 255, 255, 0.62);
+  --glass-rim-top: rgba(255, 255, 255, 0.95);
+  --glass-rim-bottom: rgba(70, 58, 110, 0.10);
+  --glass-shadow: 0 14px 40px rgba(40, 30, 80, 0.16), 0 2px 8px rgba(40, 30, 80, 0.08);
+  --header-tint: rgba(246, 242, 252, 0.62);
+  --veil: rgba(224, 222, 240, 0.76);
+  --code-bg: rgba(60, 50, 110, 0.08);
 }
 
 /* ---------- 背景 ---------- */
@@ -272,8 +278,8 @@ html:root {
 .site-header { background: transparent; border-bottom: none; }
 .hero-name { padding-bottom: 0.12em; } /* 保留 j 尾巴修复 */
 
-/* 亮暗切换联动背景调色：星空图随主题提亮/压暗（亮色提亮幅度收敛，配合黑字） */
-html[data-theme='light'] body::before { filter: brightness(1.25) saturate(0.85); }
+/* 亮暗切换联动背景调色：星空图随主题提亮/压暗 */
+html[data-theme='light'] body::before { filter: brightness(1.10) saturate(0.62); }
 html[data-theme='dark'] body::before { filter: none; }
 body::before { transition: filter 0.6s ease; }
 
@@ -318,4 +324,30 @@ html[data-skin='liquid'] .blog-sort.is-dragging .blog-sort-thumb {
     inset 0 -3px 4px var(--glass-rim-bottom),
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent),
     0 12px 26px rgba(2, 6, 18, 0.45);
+}
+html[data-theme='light'] .site-header .bar {
+  box-shadow:
+    inset 0 2px 2px var(--glass-rim-top),
+    inset 0 -3px 4px var(--glass-rim-bottom),
+    0 8px 28px rgba(55, 42, 100, 0.14);
+}
+html[data-theme='light'][data-skin='liquid'] .blog-sort {
+  box-shadow:
+    inset 0 2px 2px var(--glass-rim-top),
+    inset 0 -3px 4px var(--glass-rim-bottom),
+    0 8px 22px rgba(55, 42, 100, 0.12);
+}
+html[data-theme='light'][data-skin='liquid'] .blog-sort-thumb {
+  box-shadow:
+    inset 0 2px 2px var(--glass-rim-top),
+    inset 0 -3px 4px var(--glass-rim-bottom),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
+    0 6px 16px rgba(55, 42, 100, 0.16);
+}
+html[data-theme='light'][data-skin='liquid'] .blog-sort.is-dragging .blog-sort-thumb {
+  box-shadow:
+    inset 0 2px 2px var(--glass-rim-top),
+    inset 0 -3px 4px var(--glass-rim-bottom),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent),
+    0 12px 26px rgba(55, 42, 100, 0.22);
 }
