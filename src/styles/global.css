@@ -1112,7 +1112,6 @@ html body .toc-rail,
 html body .toc-inline { content-visibility: visible; }
 @media (min-width: 1340px) {
   .toc-rail { display: block; }
-  .toc-inline { display: none; }
 }
 
 .toc-head {
@@ -1171,8 +1170,11 @@ html body .toc-inline { content-visibility: visible; }
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
 }
 
-/* 窄屏折叠目录：留在正文列内，正文依然居中 */
-.toc-inline { margin: 0 0 16px; }
+/* 窄屏折叠目录：只在手机宽度出现；761-1339px 不显示目录，避免横向空条 */
+.toc-inline { display: none; margin: 0 0 16px; }
+@media (max-width: 760px) {
+  .toc-inline { display: block; }
+}
 html body .toc-inline { padding: 14px 16px; }
 .toc-inline summary {
   display: flex;
