@@ -30,7 +30,7 @@ html:root {
   --radius: 24px;
   --nav-h: 68px;
   --wrap: 1080px;
-  --font: 'Noto Serif SC', ui-sans-serif, system-ui, -apple-system, 'SF Pro Display',
+  --font: 'Noto Serif SC', 'Figtree', ui-sans-serif, system-ui, -apple-system, 'SF Pro Display',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
 }
@@ -266,7 +266,7 @@ html .site-header {
 html .hero-name { padding-bottom: 0.12em; } /* 保留 j 尾巴修复 */
 html:root {
   /* 与毛玻璃共用字体栈：思源宋体（仅 CJK 范围）在前，英文继续走系统无衬线栈 */
-  --font: 'Noto Serif SC', ui-sans-serif, system-ui, -apple-system, 'SF Pro Display',
+  --font: 'Noto Serif SC', 'Figtree', ui-sans-serif, system-ui, -apple-system, 'SF Pro Display',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
 }
 
