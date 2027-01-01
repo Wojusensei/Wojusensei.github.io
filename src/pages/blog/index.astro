@@ -1,16 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { getCollection } from 'astro:content';
-import { readingMinutes } from '../../lib/blog';
+import { readingMinutes, sortBlogPosts } from '../../lib/blog';
 
 // 排序：带置顶标签的文章固定最前，其余按日期倒序；前端可切换日期正序、阅读时长
 const isPinned = (p: (typeof posts)[number]) => p.data.tags?.includes('置顶') ?? false;
-const posts = (await getCollection('blog')).sort((a, b) => {
-  const pa = isPinned(a) ? 1 : 0;
-  const pb = isPinned(b) ? 1 : 0;
-  if (pa !== pb) return pb - pa;
-  return b.data.date.valueOf() - a.data.date.valueOf();
-});
+const posts = sortBlogPosts(await getCollection('blog'));
 
 // 统计条：篇数 / 总字数 / 最近更新
 const totalChars = posts.reduce((s, p) => s + (p.body ?? '').replace(/\s/g, '').length, 0);
@@ -49,7 +44,7 @@ const latest = posts.length
       <p class="section-desc" data-i18n="blog.empty">还没有文章，第一篇正在路上。</p>
     ) : (
       <div class="post-list">
-        {posts.map((p) => (
+        {posts.map((p, i) => (
           <a
             class="g-card post-item"
             href={`/blog/${p.id}/`}
@@ -62,7 +57,8 @@ const latest = posts.length
             </span>
             <span class="post-body">
               <span class="meta">
-                {p.data.date.toISOString().slice(0, 10)}
+                <span class="post-num">#{String(i + 1).padStart(2, '0')}</span>
+                · {p.data.date.toISOString().slice(0, 10)}
                 <span data-lang-zh> · 约 {readingMinutes(p.body)} 分钟阅读</span>
                 <span data-lang-en style="display:none"> · ~{readingMinutes(p.body)} min read</span>
               </span>

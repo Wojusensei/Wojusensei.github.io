@@ -1,15 +1,13 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { getCollection } from 'astro:content';
-import { readingMinutes } from '../../lib/blog';
+import { readingMinutes, sortBlogPosts } from '../../lib/blog';
 import { site } from '../../data/site';
 import { works } from '../../data/works';
 import { friends } from '../../data/friends';
 import { dict } from '../../i18n/ui';
 
-const posts = (await getCollection('blog')).sort(
-  (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
-);
+const posts = sortBlogPosts(await getCollection('blog'));
 const totalChars = posts.reduce((s, p) => s + (p.body ?? '').replace(/\s/g, '').length, 0);
 const words = totalChars >= 1000 ? (totalChars / 1000).toFixed(1) + 'k' : String(totalChars);
 const firstDate = posts.length
