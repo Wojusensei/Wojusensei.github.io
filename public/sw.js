@@ -2,10 +2,11 @@
 // 策略（按资源类型分流，保证正常网络下更新零延迟）：
 //   - 页面（HTML）        ：网络优先，超时（1.8s）先用缓存兜底，网络完成后再回填缓存
 //   - /_astro/ 带哈希资源 ：缓存优先（文件名含内容哈希，永不过期，不存在旧版问题）
+//   - 会随构建刷新的图片   ：stale-while-revalidate（先返回缓存，后台拉新回填，头像可自动更新）
 //   - 其余同源静态资源    ：缓存优先（只下一次，不再每次后台刷新；更新靠 VERSION 换代）
 //   - 跨域请求（访客计数等）：完全不干预
 // 缓存版本：改动策略或想强制刷新底图时递增 VERSION，activate 会自动清掉旧版本缓存
-const VERSION = 'v12';
+const VERSION = 'v13';
 const CACHE = `woju-${VERSION}`;
 const PAGE_TIMEOUT = 1800;
 
@@ -75,12 +76,14 @@ self.addEventListener('fetch', (event) => {
   if (isPage) {
     const cachedPromise = caches.match(req, { ignoreVary: true });
     const network = fetch(req).then(async (res) => {
-      if (!res || !res.ok) return null;
-      try {
-        const cache = await caches.open(CACHE);
-        await cache.put(req, res.clone());
-      } catch { /* 缓存失败不影响返回 */ }
-      return res;
+      if (!res || res.status >= 500) return null; // 5xx / 网络故障才用缓存兜底
+      if (res.ok) {
+        try {
+          const cache = await caches.open(CACHE);
+          await cache.put(req, res.clone());
+        } catch { /* 缓存失败不影响返回 */ }
+      }
+      return res; // 404 等有效响应原样返回，不能再回退成缓存首页
     }).catch(() => null);
     event.waitUntil(network.then(() => {}));
     event.respondWith((async () => {
@@ -112,6 +115,36 @@ self.addEventListener('fetch', (event) => {
       } catch {
         return new Response('', { status: 504 });
       }
+    })());
+    return;
+  }
+
+  // 会随定时构建更新的图片（站长头像、贡献者头像、组织 logo、友链头像）：
+  // stale-while-revalidate —— 先用缓存秒开，后台再拉一份新内容写回缓存，供下次访问使用；
+  // 纯缓存优先会让定时构建刷新后的 GitHub 头像永远被旧缓存挡住
+  const isFreshImage =
+    url.pathname === '/images/wojusensei-avatar.png' ||
+    url.pathname.startsWith('/contrib-avatars/') ||
+    url.pathname.startsWith('/contrib-logos/') ||
+    (url.pathname.startsWith('/friends/') && !url.pathname.includes('/shots/'));
+  if (isFreshImage) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(req, { ignoreVary: true });
+      const network = fetch(req)
+        .then(async (res) => {
+          if (res && res.ok) {
+            try { await cache.put(req, res.clone()); } catch { /* 缓存失败不影响返回 */ }
+          }
+          return res;
+        })
+        .catch(() => null);
+      if (cached) {
+        event.waitUntil(network.then(() => {}));
+        return cached;
+      }
+      const res = await network;
+      return res || new Response('', { status: 504 });
     })());
     return;
   }
