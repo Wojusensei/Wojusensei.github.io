@@ -6,7 +6,7 @@
 //   - 其余同源静态资源    ：缓存优先（只下一次，不再每次后台刷新；更新靠 VERSION 换代）
 //   - 跨域请求（访客计数等）：完全不干预
 // 缓存版本：改动策略或想强制刷新底图时递增 VERSION，activate 会自动清掉旧版本缓存
-const VERSION = 'v13';
+const VERSION = 'v14';
 const CACHE = `woju-${VERSION}`;
 const PAGE_TIMEOUT = 1800;
 
@@ -119,11 +119,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 会随定时构建更新的图片（站长头像、贡献者头像、组织 logo、友链头像）：
+  // 会随构建刷新的图片（站长头像、站点图标、贡献者头像、组织 logo、友链头像）：
   // stale-while-revalidate —— 先用缓存秒开，后台再拉一份新内容写回缓存，供下次访问使用；
   // 纯缓存优先会让定时构建刷新后的 GitHub 头像永远被旧缓存挡住
   const isFreshImage =
     url.pathname === '/images/wojusensei-avatar.png' ||
+    url.pathname === '/favicon.png' ||
+    url.pathname === '/apple-touch-icon.png' ||
     url.pathname.startsWith('/contrib-avatars/') ||
     url.pathname.startsWith('/contrib-logos/') ||
     (url.pathname.startsWith('/friends/') && !url.pathname.includes('/shots/'));
