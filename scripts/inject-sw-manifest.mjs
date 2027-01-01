@@ -36,9 +36,9 @@ for (const f of files) {
 const all = files.filter((f) => {
   const rel = relative(dist, f).split(/[\\/]/).join('/');
   if (rel === 'sw.js' || rel.endsWith('.map')) return false;
-  if (rel.startsWith('donate/')) return false;
   if (rel.startsWith('fonts/ns2/')) return false; // 字体分片运行时按需缓存
   const size = sizes.get(f) ?? 0;
+  if (rel.startsWith('donate/')) return size <= 400 * 1024; // 赞赏码必须离线可用
   if (rel.startsWith('friends/')) {
     // 友链头像体积大不预缓存；卡片背景图较小，一起预缓存避免首次切换回友链页重复请求
     return rel.startsWith('friends/shots/') && size <= 150 * 1024;
