@@ -210,9 +210,6 @@ html .post-item { padding: 0; }
   html .section { margin: 52px auto; }
 }
 
-/* ---------- 友链卡片 ---------- */
-.friend-card { display: flex; align-items: center; gap: 16px; color: var(--text); overflow: hidden; }
-
 /* ---------- 页面切换衔接动画（Astro View Transitions） ---------- */
 /* Chromium 系（Edge/Chrome 走原生 View Transitions）：旧页快速淡出微上移，新页自下方轻轻浮入 */
 @keyframes woju-page-out {
