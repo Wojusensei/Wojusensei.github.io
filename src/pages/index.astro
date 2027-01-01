@@ -101,9 +101,32 @@ const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
       const items = Array.from(list.querySelectorAll<HTMLElement>('.side-post'));
       if (!items.length) return;
       const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
-      const rowH = items[0].getBoundingClientRect().height;
+      const sample = items.find((el) => !el.classList.contains('is-hidden')) ?? items[0]!;
+      const rowH = sample.getBoundingClientRect().height;
       if (!rowH) return;
-      const fit = Math.max(0, Math.floor((list.clientHeight + gap) / (rowH + gap)));
+      // 隐藏项没有布局高度，按可见样例高度补足；并按全部显示时的真实容量计算，
+      // 避免 clientHeight 取整或隐藏后高度收缩导致少显示一条
+      const heights = items.map((el) =>
+        el.classList.contains('is-hidden') ? rowH : el.getBoundingClientRect().height || rowH,
+      );
+      const total = heights.reduce((sum, h, i) => sum + h + (i ? gap : 0), 0);
+      let available = total;
+      if (window.matchMedia('(max-width: 1020px)').matches) {
+        const maxH = parseFloat(getComputedStyle(list).maxHeight);
+        if (Number.isFinite(maxH)) available = Math.min(total, maxH);
+      } else {
+        // 桌面端 .side-list 受卡片固定高度约束，clientHeight 就是可用空间
+        available = list.clientHeight || total;
+      }
+      let used = 0;
+      let fit = 0;
+      for (const h of heights) {
+        const next = used + (fit ? gap : 0) + h;
+        if (next > available + 1) break;
+        used = next;
+        fit++;
+      }
+      if (fit === 0) fit = Math.min(items.length, 1);
       items.forEach((el, i) => el.classList.toggle('is-hidden', i >= fit));
     }
     document.addEventListener('astro:page-load', () => {

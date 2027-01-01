@@ -51,24 +51,16 @@ const totalUpstreamMerged = upstreamBars.reduce((s, b) => s + b.merged, 0);
 // GitHub 工作日志：当前年份贡献日历（构建时抓取，6 小时随定时构建刷新）
 const calYear = new Date().getFullYear();
 const calendar = await fetchContribCalendar(calYear);
-const calWeeks = calendar
-  ? (() => {
-      // 按 7 天一组切成周列，并对齐到星期日开头（GitHub 日历的排布）
-      const cols: { date: string; count: number; level: number }[][] = [];
-      let col: { date: string; count: number; level: number }[] | null = null;
-      for (const d of calendar) {
-        const dow = new Date(d.date + 'T00:00:00Z').getUTCDay();
-        if (dow === 0 || !col) {
-          if (col) cols.push(col);
-          col = [];
-        }
-        const level = d.count === 0 ? 0 : d.count <= 2 ? 1 : d.count <= 5 ? 2 : d.count <= 10 ? 3 : 4;
-        col.push({ date: d.date, count: d.count, level });
-      }
-      if (col) cols.push(col);
-      return cols;
-    })()
-  : [];
+const calCells: Array<{ date: string; count: number; level: number } | null> = [];
+if (calendar?.length) {
+  // CSS 网格每列 7 格（周日起）；首日不是周日时先补空占位，保证每个日期落在正确的星期行
+  const firstDow = new Date(calendar[0]!.date + 'T00:00:00Z').getUTCDay();
+  for (let i = 0; i < firstDow; i++) calCells.push(null);
+  for (const d of calendar) {
+    const level = d.count === 0 ? 0 : d.count <= 2 ? 1 : d.count <= 5 ? 2 : d.count <= 10 ? 3 : 4;
+    calCells.push({ date: d.date, count: d.count, level });
+  }
+}
 const calTotal = calendar?.reduce((s, d) => s + d.count, 0) ?? 0;
 
 const fmt = (v: number | null) => (v === null ? '–' : String(v));
@@ -291,7 +283,7 @@ const repoCards = [
       </div>
     </div>
 
-    {calWeeks.length > 0 && (
+    {calCells.length > 0 && (
       <div class="g-card cal-card">
         <div class="cal-head">
           <h3 data-i18n="contrib.calTitle">GitHub 工作日志</h3>
@@ -301,11 +293,18 @@ const repoCards = [
           </span>
         </div>
         <div class="cal-grid">
-          {calWeeks.map((week) => (
-            week.map((d) => (
-              <span class={`cal-cell c${d.level}`} title={`${d.date} · ${d.count} 次贡献`} />
-            ))
-          ))}
+          {calCells.map((d) =>
+            d ? (
+              <span
+                class={`cal-cell c${d.level}`}
+                title={`${d.date} · ${d.count} 次贡献`}
+                data-cal-date={d.date}
+                data-cal-count={String(d.count)}
+              />
+            ) : (
+              <span class="cal-cell cal-empty" aria-hidden="true" />
+            ),
+          )}
         </div>
         <div class="cal-scale">
           <span data-lang-zh>少</span>
@@ -334,6 +333,20 @@ const repoCards = [
   </section>
 </Base>
 <script>
+// 贡献日历格子提示跟随中英文切换
+function syncCalTitles() {
+  let en = false;
+  try { en = localStorage.getItem('woju-lang') === 'en'; } catch { /* 存储不可用时按中文 */ }
+  document.querySelectorAll<HTMLElement>('.cal-cell[data-cal-date]').forEach((el) => {
+    const date = el.dataset.calDate ?? '';
+    const count = el.dataset.calCount ?? '0';
+    el.title = en ? `${date} · ${count} contributions` : `${date} · ${count} 次贡献`;
+  });
+}
+syncCalTitles();
+document.addEventListener('astro:page-load', syncCalTitles);
+window.addEventListener('woju-lang', syncCalTitles);
+
 // PR 时间线状态筛选：document 级事件委托，客户端导航后依然有效
 if (!(window as Window & { __tlBound?: boolean }).__tlBound) {
   (window as Window & { __tlBound?: boolean }).__tlBound = true;

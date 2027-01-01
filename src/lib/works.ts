@@ -197,14 +197,14 @@ function relativeUpdated(iso: string): { zh: string; en: string; date: string } 
   if (days === 1) return { zh: '昨天更新', en: 'Updated yesterday', date };
   if (days < 30) return { zh: `${days} 天前更新`, en: `Updated ${days} days ago`, date };
   const months = Math.floor(days / 30);
-  if (months < 12) {
+  const years = Math.floor(days / 365);
+  if (years < 1) {
     return {
       zh: `${months} 个月前更新`,
       en: `Updated ${months} month${months > 1 ? 's' : ''} ago`,
       date,
     };
   }
-  const years = Math.floor(days / 365);
   return {
     zh: `${years} 年前更新`,
     en: `Updated ${years} year${years > 1 ? 's' : ''} ago`,
@@ -258,7 +258,7 @@ export function buildRepoCard(
   const contributors = contributorViews(stats.contributors);
   const weeks = stats.weeks && stats.weeks.length === 12 ? stats.weeks : null;
   return {
-    stars: stats.stars || fallbackStars,
+    stars: stats.stars ?? fallbackStars,
     forks: stats.forks,
     commits: stats.commits,
     prs: stats.prs,

@@ -33,12 +33,16 @@ import { site } from '../data/site';
   import { getT } from '../i18n/ui';
 
   // 全部用 document 级事件委托：只绑定一次，跨页面导航（View Transitions）后依然有效
-  const t = () => getT((localStorage.getItem('woju-lang') as 'zh' | 'en') || 'zh').donate;
+  const t = () => {
+    let locale: 'zh' | 'en' = 'zh';
+    try { locale = (localStorage.getItem('woju-lang') as 'zh' | 'en') || 'zh'; } catch { /* 存储不可用时按中文 */ }
+    return getT(locale).donate;
+  };
 
   function noteText(modal: HTMLElement): string {
     const amount = modal.dataset.amount;
     if (!amount) return t().presetNote;
-    return amount === 'custom' ? t().customNote : `¥${amount} · ${t().customNote}`;
+    return amount === 'custom' ? t().customNote : `¥${amount}`;
   }
 
   function closeModal() {

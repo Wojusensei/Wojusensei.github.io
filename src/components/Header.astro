@@ -35,6 +35,31 @@ const nav = [
   </div>
 </header>
 <script>
+  function collapseMobileMenu() {
+    const nav = document.getElementById('nav-links');
+    const toggle = document.getElementById('menu-toggle');
+    if (!nav || !toggle || !nav.classList.contains('open')) return;
+    nav.classList.remove('open');
+    toggle.setAttribute('aria-expanded', 'false');
+    const bar = document.querySelector('.site-header .bar');
+    const controls = bar?.querySelector('.header-controls');
+    if (bar && nav.parentElement !== bar) {
+      if (controls) bar.insertBefore(nav, controls);
+      else bar.appendChild(nav);
+    }
+  }
+
+  // 展开后把窗口拉宽/旋转横屏时，及时收起并归还菜单，避免它停留在顶栏外
+  const desktopMq = window.matchMedia('(min-width: 761px)');
+  const onDesktopChange = () => {
+    if (desktopMq.matches) collapseMobileMenu();
+  };
+  if (desktopMq.addEventListener) desktopMq.addEventListener('change', onDesktopChange);
+  else desktopMq.addListener?.(onDesktopChange);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') collapseMobileMenu();
+  });
+
   // 挂 astro:page-load：首次加载与每次客户端导航后重新绑定（header 会被整体替换）
   document.addEventListener('astro:page-load', () => {
     const toggle = document.getElementById('menu-toggle');

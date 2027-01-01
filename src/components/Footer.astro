@@ -7,7 +7,7 @@ const year = new Date().getFullYear();
   <!-- 访客总量（不蒜子计数）：优先显示 localStorage 缓存，网络波动拿不到新数据时保持缓存值 -->
   <div class="visitor-line">
     <span id="busuanzi_container_site_uv" style="display:none">
-      <span data-i18n="footer.visitors">访客总量</span> <span id="busuanzi_value_site_uv">-</span>
+      <span data-i18n="misc.visitors">访客总量</span> <span id="busuanzi_value_site_uv">-</span>
     </span>
   </div>
 </footer>
@@ -38,16 +38,10 @@ const year = new Date().getFullYear();
   // 不蒜子脚本按页加载：View Transitions 导航后 DOM 被替换，数值需要重新回填；
   // 模块本身只执行一次，因此挂 astro:page-load 重注入脚本（访客数按 IP 去重，重复加载不虚增）
   document.addEventListener('astro:page-load', () => {
-    // 1) 缓存优先：先显示上次拿到的数值，网络波动时页面不再出现 – 或整行消失。
-    //    注意：页脚计数值元素保持 '-' 不动——它是「不蒜子是否已真实返回」的判定信号，
-    //    若把缓存写进去，轮询会误判新数据已到而提前退出（PC 端曾因此永远停在旧值）。
+    // 1) 缓存优先：先显示上次拿到的数值，网络波动时资料卡与页脚都保持缓存值。
     let cached: string | null = null;
     try { cached = localStorage.getItem(UV_KEY); } catch { /* 存储不可用时忽略 */ }
-    if (cached) {
-      applyProfileCard(cached);
-      const container = document.getElementById('busuanzi_container_site_uv');
-      if (container) container.style.display = '';
-    }
+    if (cached) applyVisitorCount(cached);
 
     // 2) 注入不蒜子脚本拉取最新值
     document.querySelectorAll<HTMLScriptElement>('script[data-busuanzi]').forEach((s) => s.remove());
@@ -57,20 +51,39 @@ const year = new Date().getFullYear();
     s.dataset.busuanzi = '';
     document.body.append(s);
 
-    // 3) 轮询新数据：busuanzi_value 被填上真实值（≠'-'）才算返回；
-    //    拿到即刷新缓存并更新显示；约 12s 未拿到 → 20s 后重试一轮（统计项永不隐藏，
-    //    占位是 404，拿到真实数据后立即替换并永久缓存）
+    // 3) 用 MutationObserver + 轮询等待不蒜子真正写入新值：缓存值已占位时不能只靠
+    //    “文本 ≠ '-'” 判断，否则会把缓存误当成新数据；拿到真实值即刷新缓存并显示
+    const valueEl = document.getElementById('busuanzi_value_site_uv');
     const startPoll = (onGiveUp: () => void) => {
       let tries = 0;
+      let done = false;
+      let observer: MutationObserver | null = null;
+      const finish = (v: string) => {
+        if (done) return;
+        done = true;
+        observer?.disconnect();
+        try { localStorage.setItem(UV_KEY, v); } catch { /* 静默 */ }
+        applyVisitorCount(v);
+      };
+      if (valueEl && 'MutationObserver' in window) {
+        observer = new MutationObserver(() => {
+          const v = valueEl.textContent?.trim();
+          if (v && v !== '-') finish(v);
+        });
+        observer.observe(valueEl, { childList: true, characterData: true, subtree: true });
+      }
       const tick = () => {
-        const v = document.getElementById('busuanzi_value_site_uv')?.textContent;
-        if (v && v !== '-') {
-          try { localStorage.setItem(UV_KEY, v); } catch { /* 静默 */ }
-          applyVisitorCount(v);
+        if (done) return;
+        const v = document.getElementById('busuanzi_value_site_uv')?.textContent?.trim();
+        if (v && v !== '-' && v !== cached) {
+          finish(v);
           return;
         }
         if (++tries < 40) setTimeout(tick, 300);
-        else onGiveUp();
+        else {
+          observer?.disconnect();
+          onGiveUp();
+        }
       };
       tick();
     };

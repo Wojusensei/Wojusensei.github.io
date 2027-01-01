@@ -10,7 +10,7 @@ const LANG_KEY = 'woju-lang';
 export function initTheme() {
   const apply = (dark: boolean, animate: boolean) => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
+    try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* 存储不可用时仅本次生效 */ }
     if (animate) window.dispatchEvent(new CustomEvent('woju-theme', { detail: { dark } }));
   };
   const btn = document.getElementById('theme-toggle');
@@ -20,7 +20,11 @@ export function initTheme() {
 }
 
 export function currentLocale(): Locale {
-  return (localStorage.getItem(LANG_KEY) as Locale) || 'zh';
+  try {
+    return (localStorage.getItem(LANG_KEY) as Locale) || 'zh';
+  } catch {
+    return 'zh';
+  }
 }
 
 function get(obj: unknown, path: string): unknown {
@@ -30,7 +34,7 @@ function get(obj: unknown, path: string): unknown {
 export function applyLocale(locale: Locale) {
   const t = getT(locale);
   document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN';
-  localStorage.setItem(LANG_KEY, locale);
+  try { localStorage.setItem(LANG_KEY, locale); } catch { /* 存储不可用时仅本次生效 */ }
 
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     const v = get(t, el.dataset.i18n!);

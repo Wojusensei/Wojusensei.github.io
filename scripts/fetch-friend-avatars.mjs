@@ -66,4 +66,4 @@ for (let i = 0; i < pairs.length; i++) {
 }
 
 console.log(`头像缓存：更新 ${updated}，沿用缓存 ${cached}，失败 ${failed}`);
-if (failed > 0) process.exitCode = 1; // 有失败但不中断构建（页面用本地路径，缺文件才 404）
+// 有失败不中断构建（页面用本地路径，缺文件才 404）

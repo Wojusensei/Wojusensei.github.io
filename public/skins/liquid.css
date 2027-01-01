@@ -35,7 +35,7 @@ html:root {
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
 }
 
-html[data-theme='dark'] {
+html[data-skin='liquid'][data-theme='dark'] {
   /* 暗色档 = 烟熏黑玻璃 */
   --glass-bg: rgba(10, 14, 28, 0.45);
   --glass-bg-strong: rgba(10, 14, 28, 0.56);
@@ -48,7 +48,7 @@ html[data-theme='dark'] {
   --code-bg: rgba(4, 7, 16, 0.55);
 }
 
-html[data-theme='light'] {
+html[data-skin='liquid'][data-theme='light'] {
   /* 亮色档：星空图先罩一层均匀浅雾，再叠低白度厚壁玻璃；文字用独立墨色，不依赖背景明暗 */
   color-scheme: light;
   --text: #221c34;
@@ -177,7 +177,7 @@ html .post-item { padding: 0; }
   background: var(--code-bg);
   border: 1px solid var(--glass-border);
   border-radius: 16px;
-  padding: 18px 20px;
+  padding: 52px 20px 18px;
   overflow-x: auto;
   font-size: 0.88rem;
   line-height: 1.7;
@@ -187,7 +187,7 @@ html .post-item { padding: 0; }
 @media (max-width: 760px) {
   /* 级联承重：保住液态胶囊条在窄屏的左右留白（同上方 .site-header 说明） */
   html .site-header { left: 12px; right: 12px; }
-  .nav-links.open {
+  html .nav-links.open {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -255,7 +255,7 @@ html .post-item { padding: 0; }
 
 /* ============ 液态皮肤对毛玻璃新增样式的回退 ============ */
 /* 毛玻璃分支新增的属性在此显式还原，保证液态皮肤观感完整 */
-.g-card,
+html .g-card,
 html .site-header {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -275,7 +275,7 @@ html:root {
 .home-liquid { display: flex !important; }
 
 .g-card { will-change: transform; }
-.site-header { background: transparent; border-bottom: none; }
+html .site-header { background: transparent; border-bottom: none; }
 .hero-name { padding-bottom: 0.12em; } /* 保留 j 尾巴修复 */
 
 /* 亮暗切换联动背景调色：星空图随主题提亮/压暗 */

@@ -889,7 +889,8 @@ export function initTerminal() {
   const openPost = (index: number) => {
     const t = strings();
     if (!Number.isInteger(index) || index < 1 || index > data.posts.length) {
-      pushLine(`${t.badPostIndex}${data.posts.length}）`, 'err');
+      const close = locale() === 'en' ? ')' : '）';
+      pushLine(`${t.badPostIndex}${data.posts.length}${close}`, 'err');
       return;
     }
     const post = data.posts[index - 1]!;
@@ -982,7 +983,8 @@ export function initTerminal() {
   const renderCatPost = (n: number) => {
     const t = strings();
     if (!Number.isInteger(n) || n < 1 || n > data.posts.length) {
-      pushLine(`${t.badPostIndex}${data.posts.length}）`, 'err');
+      const close = locale() === 'en' ? ')' : '）';
+      pushLine(`${t.badPostIndex}${data.posts.length}${close}`, 'err');
       return;
     }
     const p = data.posts[n - 1]!;
@@ -1176,7 +1178,7 @@ export function initTerminal() {
         if ((cmd === 'open' || cmd === 'cd') && args[0] === 'post') {
           const n = Number(args[1]);
           if (Number.isInteger(n)) openPost(n);
-          else pageList();
+          else renderPosts();
           break;
         }
         if (args.length === 1 && /^\d+$/.test(args[0]!)) {
@@ -1205,7 +1207,7 @@ export function initTerminal() {
           const n = Number(args[1]);
           if (Number.isInteger(n)) renderCatPost(n);
           else renderPosts();
-        } else if (sub === 'post' || !sub) {
+        } else if (!sub) {
           renderPosts();
         } else {
           pushLine(`cat: ${sub}: No such file`, 'err');
