@@ -1280,7 +1280,152 @@ html body .toc-inline { padding: 14px 16px; }
 }
 
 /* ---------- 关于页 ---------- */
-.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.about-wrap { max-width: 1000px; }
+.about-layout {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.about-profile {
+  position: sticky;
+  top: calc(var(--nav-h) + 26px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background-image: radial-gradient(
+    360px circle at 50% 0%,
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    transparent 65%
+  );
+}
+.about-layout .about-profile { padding: 28px 24px; }
+.about-avatar {
+  display: block;
+  width: 112px;
+  height: 112px;
+  padding: 3px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.about-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  border: 2px solid var(--glass-bg-strong);
+  box-sizing: border-box;
+  background: var(--code-bg);
+}
+.about-name { margin: 14px 0 2px; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+.about-tagline { margin: 0; color: var(--text-2); font-size: 0.86rem; font-weight: 600; }
+.about-bio { margin: 14px 0 0; color: var(--text-2); font-size: 0.92rem; line-height: 1.85; text-align: left; }
+.about-socials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+.about-detail { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.about-detail .about-card { padding: 24px 26px; }
+.about-card-title { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.01em; }
+.about-skills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 26px;
+  margin-top: 14px;
+  counter-reset: about-skill;
+}
+.about-skills .tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.94rem;
+  font-weight: 600;
+  counter-increment: about-skill;
+  transition: color 0.2s ease;
+}
+.about-skills .tag::before {
+  content: counter(about-skill, decimal-leading-zero);
+  min-width: 18px;
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.about-skills .tag:hover { color: var(--link); }
+.about-contacts { display: flex; flex-direction: column; margin-top: 10px; }
+.about-contact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 2px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  flex-wrap: wrap;
+}
+.about-contact:first-child { border-top: 0; }
+.about-contact .ci-icon { width: 20px; height: 20px; color: var(--accent); flex: none; display: grid; place-items: center; }
+.about-contact .ci-icon svg { width: 18px; height: 18px; display: block; }
+.about-contact .ci-label { width: 70px; flex: none; font-size: 0.85rem; font-weight: 700; color: var(--text-2); }
+.about-contact .ci-value { flex: 1; min-width: 0; font-size: 0.88rem; font-weight: 600; color: var(--text); word-break: break-all; line-height: 1.45; }
+.about-contact .copy-btn { height: 28px; padding: 0 10px; font-size: 0.74rem; margin-left: auto; }
+.about-donate {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  background-image: radial-gradient(
+    300px circle at 0% 50%,
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    transparent 70%
+  );
+}
+.about-detail .about-donate { padding: 20px 24px; }
+.about-donate-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--link);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--glass-border));
+}
+.about-donate-icon svg { width: 22px; height: 22px; }
+.about-donate-copy { flex: 1 1 220px; min-width: 0; }
+.about-donate-copy h2 { margin: 0 0 4px; font-size: 1.04rem; font-weight: 700; line-height: 1.45; }
+.about-donate-copy p { margin: 0; color: var(--text-2); font-size: 0.86rem; line-height: 1.55; }
+.about-detail .about-donate .g-btn { flex: none; height: 42px; padding: 0 20px; font-size: 0.9rem; }
+
+@media (max-width: 880px) {
+  .about-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .about-layout .about-profile { position: static; padding: 24px 22px; }
+  .about-avatar { width: 96px; height: 96px; }
+}
+@media (max-width: 480px) {
+  .about-detail .about-card { padding: 18px; }
+  .about-skills { grid-template-columns: minmax(0, 1fr); }
+  .about-skills .tag { padding: 10px 2px; }
+  .about-contact .ci-value { order: 5; flex: 1 1 100%; padding-left: 32px; font-size: 0.84rem; }
+  .about-contact .copy-btn { order: 4; }
+  .about-detail .about-donate { padding: 18px; }
+  .about-detail .about-donate .g-btn { width: 100%; }
+}
+
 .contact-list { display: flex; flex-direction: column; gap: 12px; }
 .contact-item {
   display: flex;
@@ -1297,7 +1442,6 @@ html body .toc-inline { padding: 14px 16px; }
 .copy-btn { margin-left: auto; flex: none; height: 32px; padding: 0 12px; font-size: 0.8rem; }
 
 /* ---------- 打赏 ---------- */
-.donate-card { text-align: center; padding: 36px 24px; }
 .amount-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0 6px; }
 .amount-chip { height: 40px; padding: 0 18px; font-size: 0.95rem; }
 .amount-chip[aria-pressed='true'] {
