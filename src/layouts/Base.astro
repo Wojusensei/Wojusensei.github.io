@@ -20,6 +20,16 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // 会话起点：记录本次打开博客的时间，终端运行时长以此为起点（同一标签页刷新不清零）
+      (function () {
+        try {
+          if (!sessionStorage.getItem('woju-open-at')) {
+            sessionStorage.setItem('woju-open-at', String(Date.now()));
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>{fullTitle}</title>
     <meta name="description" content={desc} />
     <link rel="icon" type="image/png" href="/favicon.png?v=2" />

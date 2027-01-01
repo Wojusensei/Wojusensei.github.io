@@ -428,6 +428,18 @@ function getLocale(): Locale {
   }
 }
 
+let fallbackOpenAt = 0;
+function getOpenAt(): number {
+  try {
+    const saved = Number(sessionStorage.getItem('woju-open-at'));
+    if (Number.isFinite(saved) && saved > 0) return saved;
+  } catch {
+    /* 会话存储不可用时退回内存计时 */
+  }
+  if (!fallbackOpenAt) fallbackOpenAt = Date.now();
+  return fallbackOpenAt;
+}
+
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
@@ -577,7 +589,7 @@ export function initTerminal() {
   let batteryInfo: { level: number; charging: boolean } | null = null;
   let storageText = '—';
   const memHistory: number[] = [];
-  let widgetStart = performance.now();
+  const openAt = getOpenAt();
   const pad2 = (n: number) => String(n).padStart(2, '0');
   const fmtUptime = (sec: number) => {
     const h = Math.floor(sec / 3600);
@@ -652,7 +664,7 @@ export function initTerminal() {
     if (twStorage) twStorage.textContent = storageText;
   };
   const updateWidgets = () => {
-    if (twUptime) twUptime.textContent = fmtUptime((performance.now() - widgetStart) / 1000);
+    if (twUptime) twUptime.textContent = fmtUptime(Math.max(0, (Date.now() - openAt) / 1000));
     if (twClock) twClock.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
     updateMemory();
     updateNetwork();
@@ -1408,7 +1420,6 @@ export function initTerminal() {
     histIdx = 0;
     draft = '';
     input.value = '';
-    widgetStart = performance.now();
     memHistory.length = 0;
     updateWidgets();
     renderFastfetch();
