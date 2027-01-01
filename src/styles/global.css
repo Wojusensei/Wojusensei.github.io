@@ -800,8 +800,24 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
 }
 
 /* ---------- 博客 ---------- */
-/* 博客统计条 */
-.blog-stats { color: var(--text-3); font-size: 0.86rem; margin: -4px 0 20px; }
+/* 页头：标题在左，统计与排序滑块在右 */
+.blog-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.blog-head .section-head { margin-bottom: 0; }
+.blog-head-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.blog-stats { margin: 0; color: var(--text-3); font-size: 0.84rem; line-height: 1.5; }
+.blog-stats b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* 博客排序胶囊：排序文字在胶囊外，四个选项装在可拖拽的玻璃滑块里 */
 .blog-sort-row {
@@ -809,7 +825,7 @@ html[data-theme='dark'] #theme-toggle .i-moon { opacity: 0; transform: rotate(-9
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin: -8px 0 20px;
+  margin: 0;
   max-width: 100%;
 }
 .blog-sort-label {
@@ -907,53 +923,56 @@ html.sort-dragging * {
   .blog-sort-btn { padding: 7px 8px; }
 }
 
-/* 博客列表：单列通栏大卡（版面宽度 = 1240px 砍 15%） */
+/* 博客列表：头版主推 + 三列等高卡片；第一张卡自动作为通栏头版（版面宽度 = 1240px 砍 15%） */
 .wrap-wide { max-width: 1054px; }
-.post-list { display: flex; flex-direction: column; gap: 22px; }
-.post-item {
-  display: flex;
+.blog-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
   align-items: stretch;
-  padding: 0;
-  overflow: hidden;
-  gap: 0;
-  color: var(--text);
 }
-.post-item:hover { text-decoration: none; }
-.post-cover {
-  position: relative;
-  flex: 0 0 40%;
-  overflow: hidden;
-}
-.post-cover img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.post-cover::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  /* PC 端封面在左、玻璃正文在右：右缘向玻璃过渡；封面取消留边圆角，通栏贴边 */
-  background: linear-gradient(270deg, var(--glass-bg) 0%, transparent 30%);
-  pointer-events: none;
-}
-.post-body {
-  flex: 1 1 auto;
-  min-width: 0;
+.blog-item.g-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 30px 34px;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius);
+  content-visibility: visible;
+  transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1), border-color 0.28s ease;
 }
-.post-item:hover { text-decoration: none; }
-.post-item h3 { margin: 0; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.01em; }
-.post-item .meta { color: var(--text-3); font-size: 0.84rem; }
+.blog-item:hover { text-decoration: none; color: var(--text); }
+.blog-item.g-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--glass-border));
+}
+.blog-cover {
+  display: block;
+  min-width: 0;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.blog-cover img { display: block; width: 100%; height: auto; }
+.blog-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+}
+.blog-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
 .post-num {
-  display: inline-block;
-  margin-right: 2px;
+  display: inline-flex;
+  align-items: center;
   font-family: var(--mono);
   font-size: 0.78rem;
   font-weight: 700;
@@ -961,18 +980,44 @@ html.sort-dragging * {
   color: var(--link);
   font-variant-numeric: tabular-nums;
 }
-.post-item p {
+.post-pin {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.blog-title {
   margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.blog-desc {
+  margin: 0;
+  min-height: calc(1.7em * 2);
   color: var(--text-2);
-  font-size: 0.97rem;
-  line-height: 1.75;
+  font-size: 0.88rem;
+  line-height: 1.7;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.post-item .go { color: var(--link); font-size: 0.9rem; margin-top: auto; }
-.post-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+.blog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
 .tag-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .tag-pill {
   font-size: 0.72rem;
@@ -982,19 +1027,93 @@ html.sort-dragging * {
   background: rgba(143, 176, 255, 0.12);
   font-weight: 600;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .post-cover img { transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1); }
-  .post-item:hover .post-cover img { transform: scale(1.05); }
-  .post-item .go { transition: transform 0.3s ease; }
-  .post-item:hover .go { transform: translateX(3px); }
+.go { color: var(--link); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+
+/* 第一张卡 = 头版主推：左封面原始比例完整展示，右玻璃正文 */
+.blog-item.g-card:first-child {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  align-items: stretch;
+  transition: border-color 0.25s ease;
 }
-@media (max-width: 880px) {
-  /* 手机端改为上下关系：封面通栏铺满顶部，玻璃正文直接衔接 */
-  .post-item { flex-direction: column; }
-  .post-cover { flex: none; width: 100%; min-height: 0; aspect-ratio: 16 / 9; }
-  .post-cover::before { background: linear-gradient(180deg, transparent 55%, var(--glass-bg) 100%); }
-  .post-body { padding: 18px 20px 22px; }
-  .post-item h3 { font-size: 1.22rem; }
+.blog-item.g-card:first-child:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--glass-border));
+}
+.blog-item.g-card:first-child .blog-body {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  align-content: center;
+  gap: 10px 8px;
+  padding: 26px 32px;
+}
+.blog-item.g-card:first-child .blog-meta,
+.blog-item.g-card:first-child .blog-foot { display: contents; }
+.blog-item.g-card:first-child .post-num,
+.blog-item.g-card:first-child .post-pin { order: 1; }
+.blog-item.g-card:first-child .blog-title {
+  order: 2;
+  flex: 0 0 100%;
+  font-size: clamp(1.6rem, 2.8vw, 2.15rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.blog-item.g-card:first-child .blog-desc {
+  order: 3;
+  flex: 0 0 100%;
+  min-height: 0;
+  font-size: 0.96rem;
+  line-height: 1.75;
+  -webkit-line-clamp: 3;
+}
+.blog-item.g-card:first-child .post-date,
+.blog-item.g-card:first-child .post-dot,
+.blog-item.g-card:first-child .post-read,
+.blog-item.g-card:first-child .tag-row {
+  order: 4;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+.blog-item.g-card:first-child .go {
+  order: 5;
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+}
+.blog-item.g-card:first-child .go-text {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--link);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 1px var(--glass-rim-top);
+  transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+.blog-item.g-card:first-child:hover .go-text {
+  background: var(--glass-bg-strong);
+  color: var(--text);
+  transform: translateX(3px);
+}
+@media (max-width: 920px) {
+  .blog-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .blog-item.g-card:first-child .blog-body { padding: 22px 24px; }
+}
+@media (max-width: 760px) {
+  .blog-item.g-card:first-child { grid-template-columns: 1fr; }
+  .blog-item.g-card:first-child .blog-body { gap: 8px; padding: 18px 20px 22px; }
+  .blog-item.g-card:first-child .blog-title { font-size: 1.5rem; }
+  .blog-item.g-card:first-child .blog-desc { font-size: 0.9rem; -webkit-line-clamp: 2; }
+}
+@media (max-width: 640px) {
+  .blog-list { grid-template-columns: 1fr; }
+  .blog-head-side { align-items: flex-start; }
+  .blog-stats { font-size: 0.8rem; }
 }
 
 /* 详情页封面横幅：高度按封面图原始比例自适应，完整显示不裁切 */

@@ -168,9 +168,9 @@ html .hero-copy {
 }
 
 /* ---------- 博客 ---------- */
-/* 级联承重：html .g-card 的 24px 厚壁内边距特异性高于 .post-item，会让封面四周留白，
-   博客列表卡需要封面通栏贴边，故用 html 前缀压回 */
-html .post-item { padding: 0; }
+/* 级联承重：html .g-card 的 24px 厚壁内边距特异性高于 .blog-item 单独类名，会让封面四周留白，
+   博客列表卡需要封面通栏贴边，故保留这条把内边距压回 0 */
+html .blog-item { padding: 0; }
 
 /* 代码块底色随皮肤令牌走（与 global 版本存在差异，保留） */
 .prose pre {
