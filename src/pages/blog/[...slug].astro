@@ -38,6 +38,15 @@ const coverAbs = post.data.cover ?? '/images/cover-blog.webp';
         <span data-lang-zh>约 {minutes} 分钟阅读</span>
         <span data-lang-en style="display:none">~{minutes} min read</span>
       </div>
+      {post.data.description && (
+        <div class="g-card post-summary">
+          <span class="post-summary-tag">
+            <span data-lang-zh>摘要</span>
+            <span data-lang-en style="display:none">Summary</span>
+          </span>
+          <p>{post.data.description}</p>
+        </div>
+      )}
     </header>
     <ArticleReading headings={headings} />
     <div class="g-card prose-card no-tilt" style="padding:40px clamp(22px,4.5vw,52px)">
