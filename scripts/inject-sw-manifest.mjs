@@ -47,7 +47,7 @@ const all = files.filter((f) => {
   if (rel.endsWith('.css')) return true;
   if (rel.endsWith('.js')) return size <= 200 * 1024; // 排除懒加载的点击特效大块
   if (rel.startsWith('cursors/')) return true;
-  if (rel === 'favicon.png') return true;
+  if (rel === 'favicon.png' || rel === 'apple-touch-icon.png') return true;
   if (rel.startsWith('images/')) return size <= 64 * 1024; // 只留小图，大封面/背景运行时缓存
   return false;
 });

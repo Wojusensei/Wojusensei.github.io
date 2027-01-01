@@ -6,7 +6,7 @@
 //   - 其余同源静态资源    ：缓存优先（只下一次，不再每次后台刷新；更新靠 VERSION 换代）
 //   - 跨域请求（访客计数等）：完全不干预
 // 缓存版本：改动策略或想强制刷新底图时递增 VERSION，activate 会自动清掉旧版本缓存
-const VERSION = 'v14';
+const VERSION = 'v15';
 const CACHE = `woju-${VERSION}`;
 const PAGE_TIMEOUT = 1800;
 
